@@ -19,28 +19,17 @@
 
 ---
 
+### LIVE ON: https://jack-ki1.github.io/KIMPTO/
+
 ## ✨ Screenshots
 
 > **Add your screenshots to `docs/screenshots/` — these paths are already wired in the README. Replace the placeholders with real captures after you host.**
 
 | Hero — Empty State | Generation — Cards | Settings — Providers |
 |---|---|---|
-| ![Hero Screenshot](docs/screenshots/hero.png) | ![Thread Screenshot](docs/screenshots/thread.png) | ![Settings Screenshot](docs/screenshots/settings.png) |
+| ![Hero Screenshot](docs/screenshots/app.png) | ![Thread Screenshot](docs/screenshots/chat.png) | ![Settings Screenshot](docs/screenshots/models.png) |
 | *Welcome, stats, 6 example cards + floating composer* | *8 technique cards, lint score, Copy-as, Compare* | *7 providers, model picker, technique editor* |
 
-**More views to add:**
-
-- `docs/screenshots/mobile.png` — Responsive (sidebar as drawer, bottom composer)
-- `docs/screenshots/diff.png` — Compare modal word-diff
-- `docs/screenshots/library.png` — Library & history with search
-
-```bash
-# after hosting, take screenshots and drop them here:
-docs/screenshots/hero.png
-docs/screenshots/thread.png
-docs/screenshots/settings.png
-docs/screenshots/mobile.png
-```
 
 ---
 
