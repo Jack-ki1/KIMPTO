@@ -1,112 +1,229 @@
-# Kimpto (GitHub Pages build)
+<p align="center">
+  <img src="icons/icon-192.png" width="96" height="96" alt="Kimpto icon — gradient K with prism" />
+</p>
 
-This is the fully static variant of Kimpto — no Python, no server, nothing
-to install to run it. It's a deliberate, minimal fork of the Flask project
-so it can be hosted directly on GitHub Pages.
+<h1 align="center">Kimpto — Prompt Engineering Studio for Open Models</h1>
 
-## What's different from the Flask build
+<p align="center">
+  <em>Turn one task into 8 prompt-engineered versions, tuned for <strong>Llama · Qwen · Mistral · Gemma · DeepSeek · Phi</strong></em><br>
+  Static · Private · Open · No backend required — host on GitHub Pages
+</p>
 
-| | Flask build | This build |
+<p align="center">
+  <img src="https://img.shields.io/badge/static-GitHub_Pages-111115?style=flat" alt="GitHub Pages">
+  <img src="https://img.shields.io/badge/providers-7-7c5cff?style=flat" alt="Providers">
+  <img src="https://img.shields.io/badge/techniques-8-ec4899?style=flat" alt="Techniques">
+  <img src="https://img.shields.io/badge/PWA-ready-10b981?style=flat" alt="PWA">
+  <img src="https://img.shields.io/badge/license-MIT-f59e0b?style=flat" alt="MIT">
+</p>
+
+---
+
+## ✨ Screenshots
+
+> **Add your screenshots to `docs/screenshots/` — these paths are already wired in the README. Replace the placeholders with real captures after you host.**
+
+| Hero — Empty State | Generation — Cards | Settings — Providers |
 |---|---|---|
-| Free tier (42 models) | Puter.js, client-side | Identical — unchanged |
-| Bring-your-own-key: Claude | Proxied through Flask | Called **directly from your browser** |
-| Bring-your-own-key: Gemini | Proxied through Flask | Called **directly from your browser** |
-| Bring-your-own-key: GPT | Proxied through Flask | **Not available** — see below |
-| Technique/model data | Served live from Python | Pre-generated into `data/*.json` |
-| Hosting | Needs a Python host (Render, etc.) | GitHub Pages, or any static host |
+| ![Hero Screenshot](docs/screenshots/hero.png) | ![Thread Screenshot](docs/screenshots/thread.png) | ![Settings Screenshot](docs/screenshots/settings.png) |
+| *Welcome, stats, 6 example cards + floating composer* | *8 technique cards, lint score, Copy-as, Compare* | *7 providers, model picker, technique editor* |
 
-### Why GPT bring-your-own-key isn't here
+**More views to add:**
 
-Anthropic's and Google's APIs both allow a browser to call them directly —
-Anthropic added an explicit `anthropic-dangerous-direct-browser-access`
-header for exactly this, and Gemini's standard endpoint accepts a browser
-`fetch()` out of the box. **OpenAI's API does not** — it never returns the
-`Access-Control-Allow-Origin` header a browser requires, for any origin,
-so a direct `fetch()` from any static site fails with a CORS error no
-client-side code can work around. This is a server-side policy on
-OpenAI's end, not a bug in this app.
-
-GPT models are still fully available in the **Free tier** (routed through
-Puter.js, which calls OpenAI on your behalf server-side). If you
-specifically need GPT with your own key, run the Flask build instead —
-its `/api/generate` route proxies that call server-side, where CORS
-doesn't apply.
-
-## Hosting it on GitHub Pages
+- `docs/screenshots/mobile.png` — Responsive (sidebar as drawer, bottom composer)
+- `docs/screenshots/diff.png` — Compare modal word-diff
+- `docs/screenshots/library.png` — Library & history with search
 
 ```bash
-cd kimpto-pages
+# after hosting, take screenshots and drop them here:
+docs/screenshots/hero.png
+docs/screenshots/thread.png
+docs/screenshots/settings.png
+docs/screenshots/mobile.png
+```
+
+---
+
+## 🧠 What is Kimpto?
+
+Kimpto is your **personal prompt generator** — you describe a task once, it fans out into **8 genuinely different prompt constructions** (Direct, Role-Based, Few-Shot, Chain-of-Thought, Structured, Meta-Prompt, Scaffold, Constraint-First), each tuned to the target model's conventions and context window.
+
+**Built for open & free first:** one key for many `:free` models via OpenRouter, direct HF Inference, local Ollama/LM Studio, or no-key demo via Puter. Claude/Gemini remain as direct browser BYOK. No Flask, no server to pay for.
+
+- **Static:** `index.html + js/ + data/*.json + css/` — runs from `file://` via `python3 -m http.server`
+- **Private:** History, library, keys (optional `Remember key`) live in **your browser only** (`localStorage`/`sessionStorage`). BYOK keys go straight to the provider's API.
+- **Fast:** Offline shell via `service-worker.js:1`, stale-while-revalidate for `data/*.json`.
+
+---
+
+## 🚀 Features
+
+### 7 Providers (CORS-friendly, no mandatory proxy)
+| Provider | Auth | Free story | File |
+|---|---|---|---|
+| **Puter** (demo) | none | 42 models via `js.puter.com` — rate-limited, no key | `js/providers/puter.js:1` |
+| **OpenRouter** | `sk-or-v1-…` | 9 `:free` models (`qwen/qwen3-32b:free`, `meta-llama/llama-3.3-70b:free`…) | `js/providers/openrouter.js:1` |
+| **Hugging Face** | `hf_…` | Any repo (`Qwen/Qwen2.5-72B-Instruct`…) | `js/providers/huggingface.js:1` |
+| **Groq** | `gsk_…` | Fast Llama/Qwen | `js/providers/groq.js:1` |
+| **Local / Custom** | optional | Ollama `http://localhost:11434/v1/chat/completions`, LM Studio, Together — `OLLAMA_ORIGINS=*` | `js/providers/openai-compatible.js:1` |
+| **Claude** (Anthropic) | `sk-ant-…` | Direct via `anthropic-dangerous-direct-browser-access` | `js/providers/claude.js:1` |
+| **Gemini** (Google) | `AIza…` | Direct `generateContent` | `js/providers/gemini.js:1` |
+
+> **Opt-in Worker:** `workers/proxy.js:1` — Cloudflare Worker to add CORS for non-CORS upstreams (OpenAI, custom). Copy-paste, `UPSTREAM_URL` env. Not required to use the app.
+
+### 8 Techniques (open-weight friendly)
+| # | Id | Label | Principle | For small models |
+|---|---|---|---|---|
+| 1 | `direct` | Direct & Concise | RTF | Hard ceiling `{words}` |
+| 2 | `role` | Role-Based & Detailed | Persona framing | `You are a …` + 3 steps |
+| 3 | `fewshot` | Creative & Few-Shot | Few-shot | `{{variable}}` + `Input→Output` |
+| 4 | `cot` | Chain-of-Thought | Wei et al. | `step-by-step` |
+| 5 | `structured` | Structured Output | Schema pinning | JSON keys inline |
+| 6 | `metaprompt` | Meta-Prompt | Reflexion | draft→critique→refine |
+| 7 | `scaffold` | Scaffold & Template | Scaffolding | Reusable `{{placeholders}}` |
+| 8 | `constraint` | Constraint-First | Negative prompting | Hard constraints upfront |
+
+*Add your own in Settings → Techniques → `+ Custom` — stored in `localStorage:kimpto_user_techniques_v1` and merged at `js/catalog.js:18`.*
+
+### UX Highlights
+- **Hero examples** (`index.html:71` 6 cards) → one click fills composer
+- **Composer:** floating `24px` bar, `Shift+Enter` newline / `Enter` send, `+` for role/audience/format/constraints, voice input (`js/voice.js:1`), `Surprise me`
+- **Cards:** lint score `js/catalog.js:155` (format/constraints/persona/length + technique-aware), `Copy` / `Copy as` (ChatML/Llama3/Mistral/Plain `js/catalog.js:350`), `Save` → Library, `Test` (live run with `sample input`), `Code` (provider-aware Python snippet), `Compare` (word-diff `js/catalog.js:197`), `Refine` (in-place), `Listen` (TTS)
+- **Sidebar:** History (search inside prompt bodies) + Library, `Today: N prompts` (`js/main.js:56`), `New generation` archives thread
+- **Settings drawer:** provider grid, model picker with `contextWindow` badge, per-provider key/endpoint + `Remember key`, technique chips (custom deletable), generation (length/language/tone), export/import JSON + Markdown, `⌘K`/`/` shortcuts
+- **Visual:** gradient `K` identity (`css/styles.css:42`), light/dark `html[data-color-mode]`, glass topbar, card lift, skeleton shimmer, slide-in drawer
+
+---
+
+## 📁 Folder Structure
+
+```
+KIMPTO/
+├── index.html                 # entry — relative paths for GH Pages subpath (./css/… ./js/… )
+├── manifest.webmanifest       # PWA — name, icons, start_url ./, maskable
+├── service-worker.js          # offline shell (kimpto-shell-v2) + stale-while-revalidate for data/*.json
+├── .nojekyll                  # GH Pages: skip Jekyll
+├── css/
+│   └── styles.css             # design system — tokens, light/dark, sidebar/hero/composer/cards/settings
+├── data/
+│   ├── models.json            # providers[] + providerModels{openrouter,…} + free[]/byok + conventions (source of truth for catalog)
+│   └── techniques.json        # 8 base techniques (overridable via localStorage user techniques)
+├── js/
+│   ├── main.js                # state + wiring, persist via storage.js, handleGenerate/handleRefine
+│   ├── catalog.js             # loadCatalog, buildSystemPrompt/buildMessages, extractJSON, lintPrompt, formatPromptForTarget
+│   ├── api.js                 # provider dispatch (normalizeChoice, callForChoice, withRetry, chunk)
+│   ├── providers/
+│   │   ├── puter.js           # Puter demo
+│   │   ├── openrouter.js      # OpenRouter :free
+│   │   ├── huggingface.js     # HF Inference
+│   │   ├── groq.js            # Groq
+│   │   ├── openai-compatible.js # Ollama / LM Studio / custom
+│   │   ├── claude.js          # Anthropic direct
+│   │   └── gemini.js          # Google direct
+│   ├── ui.js                  # renderSidebar, buildComposer, renderThread, renderCard, renderSettings
+│   ├── dom.js                 # h() hyperscript + clear()
+│   ├── storage.js             # kimpto_state_v2 + migrateV1toV2 + export/import + persistKeys
+│   ├── voice.js               # Web Speech API wrappers
+│   └── icons.js               # stroke icons (no external font)
+├── icons/
+│   ├── favicon-32.png         # 32 — gradient K
+│   ├── favicon-64.png         # 64
+│   ├── icon-192.png           # 192
+│   ├── icon-512.png           # 512
+│   ├── icon-maskable-512.png  # 512 maskable (80% safe area)
+│   └── apple-touch-180.png    # 180 iOS
+├── workers/
+│   └── proxy.js               # optional Cloudflare Worker for CORS
+└── docs/
+    └── screenshots/           # ← put hero.png, thread.png, settings.png here (see table above)
+        └── .gitkeep
+```
+
+---
+
+## ⚡ Quick Start
+
+### Preview locally (no install)
+```bash
+git clone https://github.com/<you>/KIMPTO.git
+cd KIMPTO
+python3 -m http.server 8000
+# open http://127.0.0.1:8000
+```
+> `file://` won’t work — `fetch("./data/…")` needs HTTP (`README` prior limitation, still true).
+
+### Host on GitHub Pages (static)
+```bash
+# from KIMPTO root
 git init
 git add .
-git commit -m "Kimpto — static build"
+git commit -m "Kimpto v2 — open prompt studio"
 git branch -M main
-git remote add origin https://github.com/<your-username>/<your-repo>.git
+git remote add origin git@github.com:<you>/KIMPTO.git
 git push -u origin main
 ```
+Then **GitHub → Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save** → `https://<you>.github.io/KIMPTO/` in ~1 min. No env vars, no build step. `.nojekyll` already included. Custom domain: add `CNAME` file at root.
 
-Then in the repo on GitHub: **Settings → Pages → Build and deployment →
-Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
+---
 
-GitHub gives you a URL like `https://<your-username>.github.io/<your-repo>/`
-within a minute or two. That's it — there's no build step, no CI required,
-and no environment variables to configure. The included `.nojekyll` file
-tells GitHub Pages not to run its default Jekyll processing (which ignores
-some file/folder name patterns this project doesn't use, but is one less
-thing to think about).
+## 🔑 Providers — How to Use Free
 
-If you'd rather serve it from your own domain, add a `CNAME` file with
-your domain name at the repo root and point your DNS at GitHub Pages per
-[their custom domain docs](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site) —
-everything else here works unchanged.
+- **Puter (no key):** Settings → **Puter** → pick any of 42 models → Generate. Good for quick checks, rate-limited.
+- **OpenRouter (recommended free):** Create key at `https://openrouter.ai/keys` → Settings → **OpenRouter** → paste → choose `qwen/qwen3-32b:free` / `meta-llama/llama-3.3-70b:free` / `deepseek/deepseek-r1:free` … CORS allowed, one key for 9 free models. Check `Remember key` to persist.
+- **Hugging Face:** Token at `https://huggingface.co/settings/tokens` → **Hugging Face** → pick repo e.g. `Qwen/Qwen2.5-72B-Instruct`.
+- **Local:** `OLLAMA_ORIGINS=* ollama serve` (or LM Studio → Enable CORS) → Settings → **Local / Custom** → Endpoint `http://localhost:11434/v1/chat/completions` → choose `llama3.3` etc. **Note:** `localhost` only works when you serve **locally** (`python3 -m http.server`), not from `*.github.io`.
+- **Groq / Claude / Gemini:** Paste their keys → direct browser calls.
 
-## Previewing it locally before you push
+**Security:** With no server, keys go *straight* to the provider’s API (`js/providers/*.js:1`). Not persisted to `localStorage` unless you tick `Remember key` (`js/storage.js:62` strips otherwise). `data/models.json` never holds secrets.
 
-Opening `index.html` directly with `file://` won't work — browsers block
-`fetch()` of local files under that scheme, and this app fetches
-`data/techniques.json` and `data/models.json` on load. Serve it over
-plain HTTP instead:
+---
 
-```bash
-cd kimpto-pages
-python3 -m http.server 8000
+## 🧩 Techniques & Conventions
+
+`data/techniques.json:1` is the base (8). User techniques live in `localStorage:kimpto_user_techniques_v1` and merge at `js/catalog.js:18`. `js/catalog.js:65` maps:
+
+```
+claude → XML <role><task>…   gpt → ### Instructions Markdown
+gemini → PTCF "Persona: …"   universal/llama/mistral/qwen → plain structured prose
 ```
 
-Then open `http://127.0.0.1:8000`.
+`js/catalog.js:77` `buildSystemPrompt` scales `{words}` by `contextWindow` (`js/catalog.js:108` `getContextWindow`) so Phi-4 (16k) gets tighter prompts than Gemini 1M. `js/catalog.js:130` `extractJSON` is quote-aware with trailing-comma repair for small models.
 
-## Updating the technique/model data
+---
 
-`data/techniques.json` and `data/models.json` are pre-built snapshots
-generated from the Flask project's `kimpto/services/prompt_engine.py` and
-`models_catalog.py` — that Python code is still the single source of
-truth for wording; this build just can't run it live. After editing
-either file in the Flask project, regenerate both JSON files:
+## 🔒 PWA & Offline
+
+- Shell cached as `kimpto-shell-v2` (`service-worker.js:6`) — `index.html`, `css/`, `js/`, `js/providers/*`, `icons`, `data/*.json`.
+- `data/*.json` uses **stale-while-revalidate** so catalog updates without hard refresh.
+- Generation always needs network (provider calls are never cached — `service-worker.js:43` origin check).
+
+---
+
+## 🛠️ Customization
+
+- **Add technique:** Settings → Techniques → `+ Custom` → label + template must contain `{words}` and optionally `{{var}}`.
+- **Export targets per card:** `Copy as` → `Plain` / `ChatML` (`<|im_start|>`) / `Llama3` (`<|begin_of_text|>`) / `Mistral` (`[INST]`) via `js/catalog.js:350`.
+- **Portability:** Settings → Data → `Export JSON` (`exportState` `js/storage.js:105`) / `Import JSON` (validates `state` shape) — also per-turn `Export md`.
+- **Theme:** `html[data-color-mode]` (`js/main.js:68`) + `localStorage:kimpto_state_v2.colorMode`.
+
+---
+
+## 🤝 Contributing
+
+PRs welcome — keep it static (no build step) and provider-agnostic.
 
 ```bash
-python3 scripts/build_data.py /path/to/kimpto-flask
+# after editing techniques/models (manual edit now, no Flask needed):
+# just edit data/techniques.json or data/models.json directly and commit
+python3 -m http.server 8000  # verify hero, generation, settings
 ```
 
-Commit the two updated files in `data/` along with your change.
+---
 
-## Everything else
+## 📄 License
 
-Same techniques (Direct & Concise, Role-Based & Detailed, Creative &
-Few-Shot, Chain-of-Thought, Structured Output, Meta-Prompt), same
-model-specific formatting conventions (Claude → XML tags, GPT → Markdown
-headers, Gemini → PTCF, everything else → plain structured prose), same
-voice input/output, compare/diff, prompt-quality scoring, session history
-and saved-prompt library (both in `localStorage`, per-browser) as the
-Flask build. See that project's `README.md` for the full explanation of
-the technique library and the research it's grounded in — none of that
-changed here, only how BYOK requests are transported.
+MIT — see `LICENSE` (same as Flask original). Icons are original gradient “K + prism” work for this fork.
 
-## Security note
+---
 
-With no server at all in this build, a bring-your-own-key request goes
-straight from your browser to that provider's own API and nowhere else —
-there's no backend to even temporarily hold it. The key is not saved to
-`localStorage` across reloads (re-enter it each session); see
-`js/storage.js`.
-
-## License
-
-MIT — see the Flask project's `LICENSE` file.
+<p align="center"><em>Add your screenshots to <code>docs/screenshots/</code> and push — the README table will light up.</em></p>

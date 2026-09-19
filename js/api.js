@@ -1,127 +1,133 @@
-// api.js — GitHub Pages / static build.
-//
-// Free-tier generation calls Puter.js directly from the browser, same as
-// the Flask build (Puter's keyless access only ever worked client-side).
-//
-// Bring-your-own-key generation ALSO calls the provider directly from the
-// browser here — there is no backend in this build to proxy through.
-// That's only possible for providers whose API actually allows a
-// cross-origin browser request:
-//
-//   - Claude (Anthropic): supported, via the documented
-//     "anthropic-dangerous-direct-browser-access" header.
-//   - Gemini (Google): supported out of the box on the standard
-//     generateContent endpoint.
-//   - GPT (OpenAI): NOT supported — OpenAI's API does not return the
-//     Access-Control-Allow-Origin header a browser needs, for any origin.
-//     There is no client-side workaround for this; it requires a server.
-//     See README.md's "Why GPT bring-your-own-key isn't here" section.
-//     GPT is still fully available in the Free tier (routed through
-//     Puter.js, which calls OpenAI server-side on your behalf).
-//
-// Because there's no server here, a bring-your-own-key call means the key
-// leaves the browser exactly once, straight to that provider's own API —
-// it never touches any server Kimpto controls, static or otherwise.
+// api.js — provider dispatch for static build (GH Pages, no backend)
+// New: unified provider registry (puter | openrouter | huggingface | groq | openai-compatible | claude | gemini)
 
-import { buildSystemPrompt, buildUserMessage, buildRefinePrompt, extractJSON, deriveConvention } from "./catalog.js";
+import { buildSystemPrompt, buildUserMessage, buildMessages, buildRefineMessages, extractJSON, deriveConvention, getContextWindow } from "./catalog.js";
+import { callPuter } from "./providers/puter.js";
+import { callClaude } from "./providers/claude.js";
+import { callGemini } from "./providers/gemini.js";
+import { callOpenRouter } from "./providers/openrouter.js";
+import { callHuggingFace } from "./providers/huggingface.js";
+import { callGroq } from "./providers/groq.js";
+import { callOpenAICompatible } from "./providers/openai-compatible.js";
 
-function chunk(arr, size) {
-  const out = [];
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
+function chunk(arr, size){
+  const out=[]; for(let i=0;i<arr.length;i+=size) out.push(arr.slice(i,i+size)); return out;
 }
 
-async function callPuterModel(promptText, modelId) {
-  if (!window.puter || !window.puter.ai || !window.puter.ai.chat) {
-    throw new Error("Puter.js hasn't loaded yet — check your connection and try again.");
+function normalizeChoice(mc){
+  if(!mc) return {provider:"puter", model:"claude-sonnet-5", apiKey:"", endpoint:""};
+  if(mc.provider) return mc;
+  // legacy: mode free/byok
+  if(mc.mode==="byok"){
+    return { provider: mc.byokProvider || "claude", model: mc.byokModel || "claude-sonnet-5", apiKey: mc.byokKey||"", endpoint: mc.endpoint||"" };
   }
-  const result = await window.puter.ai.chat(promptText, { model: modelId });
-  if (typeof result === "string") return result;
-  if (result && result.message && result.message.content) {
-    const c = result.message.content;
-    return typeof c === "string" ? c : (c[0] && c[0].text) || "";
-  }
-  if (result && result.text) return result.text;
-  return String(result);
+  // free -> puter
+  return { provider:"puter", model: mc.free || "claude-sonnet-5", apiKey:"", endpoint:"" };
 }
 
-async function callClaudeDirect(apiKey, model, promptText, maxTokens) {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true",
-    },
-    body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: "user", content: promptText }] }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error((data.error && data.error.message) || `Claude request failed (${res.status}).`);
-  return (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+function maxTokensFor(provider, modelSpec, settings){
+  const base = settings && settings.length==="short" ? 700 : settings.length==="long" ? 1600 : 1200;
+  if(provider==="huggingface") return Math.min(base, 800); // HF text gen cheaper limit
+  return base;
 }
 
-async function callGeminiDirect(apiKey, model, promptText, maxTokens) {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: promptText }] }],
-      generationConfig: { maxOutputTokens: maxTokens },
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error((data.error && data.error.message) || `Gemini request failed (${res.status}).`);
-  const candidate = data.candidates && data.candidates[0];
-  const parts = candidate && candidate.content && candidate.content.parts;
-  return parts ? parts.map((p) => p.text || "").join("") : "";
-}
-
-async function callByok(provider, apiKey, model, promptText, maxTokens) {
-  if (!apiKey) throw new Error("An API key is required.");
-  if (provider === "claude") return callClaudeDirect(apiKey, model, promptText, maxTokens);
-  if (provider === "gemini") return callGeminiDirect(apiKey, model, promptText, maxTokens);
-  if (provider === "gpt") {
-    throw new Error(
-      "GPT bring-your-own-key isn't available in this static build — OpenAI's API doesn't allow direct browser calls, and this build has no backend to proxy through. Use a GPT model from the Free tier instead, or run the Flask version of Kimpto for GPT BYOK."
-    );
-  }
+async function callForChoice(normalized, messages, maxTokens){
+  const {provider, model, apiKey, endpoint} = normalized;
+  if(provider==="puter") return callPuter(messages, model, {maxTokens});
+  if(provider==="claude") return callClaude(messages, model, apiKey, maxTokens);
+  if(provider==="gemini") return callGemini(messages, model, apiKey, maxTokens);
+  if(provider==="openrouter") return callOpenRouter(messages, model, apiKey, maxTokens);
+  if(provider==="huggingface") return callHuggingFace(messages, model, apiKey, maxTokens);
+  if(provider==="groq") return callGroq(messages, model, apiKey, maxTokens);
+  if(provider==="openai-compatible") return callOpenAICompatible(messages, model, endpoint, apiKey, maxTokens);
   throw new Error(`Unknown provider: ${provider}`);
 }
 
-async function callForModelChoice(modelChoice, promptText, maxTokens) {
-  if (modelChoice.mode === "free") return callPuterModel(promptText, modelChoice.free);
-  return callByok(modelChoice.byokProvider, modelChoice.byokKey, modelChoice.byokModel, promptText, maxTokens);
+// retry on 429/503 with backoff
+async function withRetry(fn, retries=1){
+  let last;
+  for(let i=0;i<=retries;i++){
+    try{ return await fn(); } catch(e){
+      last=e;
+      const msg = e.message||"";
+      const isRate = msg.includes("429") || msg.toLowerCase().includes("rate") || msg.includes("503");
+      if(!isRate || i===retries) throw e;
+      await new Promise(r=> setTimeout(r, 900*(i+1)));
+    }
+  }
+  throw last;
+}
+
+function toMessagesOrString(messages, provider){
+  // puter + hf legacy + claude/gemini concatenation prefer string; openai families need messages array
+  if(provider==="puter" || provider==="huggingface" || provider==="claude" || provider==="gemini"){
+    // turn messages array into single prompt string
+    if(Array.isArray(messages)) return messages.map(m=> `${m.role.toUpperCase()}:\n${m.content}`).join("\n\n---\n\n");
+    return messages;
+  }
+  return messages;
 }
 
 /**
  * Generate one prompt per selected technique.
- * @returns {Promise<Object>} merged {techId: {label, prompt, rationale}}
+ * Returns {techId:{label,prompt,rationale}}
  */
-export async function generate({ modelChoice, task, details, techniqueIds, settings, onProgress }) {
-  const convention = deriveConvention(modelChoice);
-  const userMsg = buildUserMessage({ task, ...details });
-  const chunks = chunk(techniqueIds, 3);
-  let merged = {};
-
-  for (let i = 0; i < chunks.length; i++) {
-    if (onProgress) onProgress(chunks.length > 1 ? `Generating ${i + 1}/${chunks.length}…` : null);
-    const sys = buildSystemPrompt(chunks[i], settings, convention);
-    const raw = await callForModelChoice(modelChoice, sys + "\n\n---\n\n" + userMsg, 1200);
-    merged = { ...merged, ...extractJSON(raw) };
+export async function generate({ modelChoice, task, details, techniqueIds, settings, onProgress }){
+  const normalized = normalizeChoice(modelChoice);
+  const convention = deriveConvention(normalized.provider ? normalized : modelChoice);
+  // adaptive chunk: openrouter/hf rate limit lower -> chunk 2, puter chunk 3
+  const chunkSize = (normalized.provider==="openrouter"||normalized.provider==="huggingface") ? 2 : 3;
+  const chunks = chunk(techniqueIds, chunkSize);
+  let merged={};
+  const windowTokens = getContextWindow(normalized);
+  for(let i=0;i<chunks.length;i++){
+    if(onProgress) onProgress(chunks.length>1 ? `Generating ${i+1}/${chunks.length}…` : null);
+    const messages = buildMessages({task, details, techniqueIds: chunks[i], settings, convention, modelChoice: normalized});
+    const payload = toMessagesOrString(messages, normalized.provider);
+    const mt = maxTokensFor(normalized.provider, null, settings);
+    // adaptive max tokens vs window
+    const safeMt = windowTokens < 8192 ? Math.min(mt, 700) : mt;
+    const raw = await withRetry(()=> callForChoice(normalized, payload, safeMt), 1);
+    let parsed;
+    try{
+      parsed = extractJSON(raw);
+    } catch(e){
+      // attempt repair call for open small models that wrap badly: one more try with explicit fix prompt
+      if(normalized.provider==="puter" || normalized.provider==="openrouter"){
+        throw e; // keep original error for bigger models
+      }
+      // try to salvage: if raw contains JSON-like but parse failed, re-throw with hint
+      throw new Error(e.message + " — raw preview: " + String(raw).slice(0,300));
+    }
+    merged = {...merged, ...parsed};
   }
   return merged;
 }
 
-export async function refine({ modelChoice, entry, instruction, settings }) {
-  const convention = deriveConvention(modelChoice);
-  const sys = buildRefinePrompt(entry.prompt, instruction, settings, convention);
-  const raw = await callForModelChoice(modelChoice, sys, 1000);
+export async function refine({ modelChoice, entry, instruction, settings }){
+  const normalized = normalizeChoice(modelChoice);
+  const convention = deriveConvention(normalized.provider ? normalized : modelChoice);
+  const messages = buildRefineMessages(entry.prompt, instruction, settings, convention, normalized);
+  const payload = toMessagesOrString(messages, normalized.provider);
+  const mt = maxTokensFor(normalized.provider, null, settings);
+  const raw = await withRetry(()=> callForChoice(normalized, payload, Math.min(mt,1000)), 1);
   return extractJSON(raw);
 }
 
-export async function testRun({ modelChoice, promptText, sampleInput }) {
-  const combined = promptText + "\n\n---\n\nUser input:\n" + (sampleInput || "Respond to the instructions above using a realistic example.");
-  const output = await callForModelChoice(modelChoice, combined, 1000);
+export async function testRun({ modelChoice, promptText, sampleInput }){
+  const normalized = normalizeChoice(modelChoice);
+  const combined = Array.isArray(promptText) ? promptText : promptText + "\n\n---\n\nUser input:\n" + (sampleInput || "Respond to the instructions above using a realistic example.");
+  // for chat providers, send as two messages
+  const messages = normalized.provider==="puter" || normalized.provider==="claude" || normalized.provider==="gemini" || normalized.provider==="huggingface"
+    ? combined
+    : [{role:"system", content: promptText}, {role:"user", content: sampleInput || "Respond with a realistic example."}];
+  const mt = maxTokensFor(normalized.provider, null, {length:"standard"});
+  const output = await callForChoice(normalized, messages, 1000);
   return { output };
+}
+
+// expose for UI health check
+export function needsKeyFor(providerId){
+  const needs = { openrouter:true, huggingface:true, groq:true, claude:true, gemini:true, puter:false, "openai-compatible": false };
+  return !!needs[providerId];
 }

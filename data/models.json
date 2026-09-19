@@ -1,67 +1,143 @@
 {
+  "providers": [
+    {
+      "id": "puter",
+      "label": "Puter (no key) demo",
+      "shortLabel": "Puter",
+      "cors": true,
+      "needsKey": false,
+      "defaultModel": "claude-sonnet-5",
+      "blurb": "Try without any key — rate-limited, good for quick tests.",
+      "accent": "#6b7280"
+    },
+    {
+      "id": "openrouter",
+      "label": "OpenRouter",
+      "shortLabel": "OpenRouter",
+      "cors": true,
+      "needsKey": true,
+      "keyPlaceholder": "sk-or-v1-...",
+      "helpUrl": "https://openrouter.ai/keys",
+      "blurb": "One key → many open free models (:free). CORS allowed.",
+      "accent": "#7c3aed"
+    },
+    {
+      "id": "huggingface",
+      "label": "Hugging Face",
+      "shortLabel": "HuggingFace",
+      "cors": true,
+      "needsKey": true,
+      "keyPlaceholder": "hf_...",
+      "helpUrl": "https://huggingface.co/settings/tokens",
+      "blurb": "Direct HF Inference — pick any repo.",
+      "accent": "#ff6b35"
+    },
+    {
+      "id": "groq",
+      "label": "Groq",
+      "shortLabel": "Groq",
+      "cors": true,
+      "needsKey": true,
+      "keyPlaceholder": "gsk_...",
+      "helpUrl": "https://console.groq.com/keys",
+      "blurb": "Ultra-fast Llama / Qwen inference.",
+      "accent": "#ff4a00"
+    },
+    {
+      "id": "openai-compatible",
+      "label": "Local / Custom",
+      "shortLabel": "Local",
+      "cors": false,
+      "needsKey": false,
+      "needsEndpoint": true,
+      "endpointPlaceholder": "http://localhost:11434/v1/chat/completions",
+      "blurb": "Ollama, LM Studio, Together, custom OpenAI-compatible URL.",
+      "accent": "#10b981"
+    },
+    {
+      "id": "claude",
+      "label": "Claude (Anthropic)",
+      "shortLabel": "Claude",
+      "cors": true,
+      "needsKey": true,
+      "keyPlaceholder": "sk-ant-...",
+      "helpUrl": "https://console.anthropic.com/settings/keys",
+      "blurb": "Direct browser call via anthropic-dangerous-direct-browser-access.",
+      "accent": "#d97757"
+    },
+    {
+      "id": "gemini",
+      "label": "Gemini (Google)",
+      "shortLabel": "Gemini",
+      "cors": true,
+      "needsKey": true,
+      "keyPlaceholder": "AIza...",
+      "helpUrl": "https://aistudio.google.com/app/apikey",
+      "blurb": "Direct browser call to Google AI.",
+      "accent": "#4285f4"
+    }
+  ],
+  "providerModels": {
+    "openrouter": [
+      { "id": "meta-llama/llama-3.3-70b-instruct:free", "label": "Llama 3.3 70B :free", "contextWindow": 131072, "convention": "universal" },
+      { "id": "qwen/qwen3-32b:free", "label": "Qwen3 32B :free", "contextWindow": 32768, "convention": "universal" },
+      { "id": "qwen/qwen2.5-72b-instruct:free", "label": "Qwen2.5 72B :free", "contextWindow": 32768, "convention": "universal" },
+      { "id": "deepseek/deepseek-r1:free", "label": "DeepSeek R1 :free", "contextWindow": 131072, "convention": "universal" },
+      { "id": "deepseek/deepseek-v3:free", "label": "DeepSeek V3 :free", "contextWindow": 131072, "convention": "universal" },
+      { "id": "google/gemma-3-27b-it:free", "label": "Gemma 3 27B :free", "contextWindow": 32768, "convention": "universal" },
+      { "id": "mistralai/mistral-small-3.1-24b-instruct:free", "label": "Mistral Small 3.1 :free", "contextWindow": 131072, "convention": "universal" },
+      { "id": "microsoft/phi-4:free", "label": "Phi-4 :free", "contextWindow": 16384, "convention": "universal" },
+      { "id": "meta-llama/llama-3.2-3b-instruct:free", "label": "Llama 3.2 3B :free", "contextWindow": 131072, "convention": "universal" }
+    ],
+    "huggingface": [
+      { "id": "meta-llama/Llama-3.3-70B-Instruct", "label": "Llama 3.3 70B (HF)", "contextWindow": 131072, "convention": "universal" },
+      { "id": "Qwen/Qwen2.5-72B-Instruct", "label": "Qwen2.5 72B (HF)", "contextWindow": 32768, "convention": "universal" },
+      { "id": "mistralai/Mistral-Small-24B-Instruct-2501", "label": "Mistral Small 24B (HF)", "contextWindow": 32768, "convention": "universal" },
+      { "id": "google/gemma-3-27b-it", "label": "Gemma 3 27B (HF)", "contextWindow": 32768, "convention": "universal" },
+      { "id": "deepseek-ai/DeepSeek-R1-Distill-Llama-70B", "label": "DeepSeek R1 Distill 70B (HF)", "contextWindow": 131072, "convention": "universal" },
+      { "id": "microsoft/Phi-4", "label": "Phi-4 (HF)", "contextWindow": 16384, "convention": "universal" }
+    ],
+    "groq": [
+      { "id": "llama-3.3-70b-versatile", "label": "Llama 3.3 70B Versatile", "contextWindow": 131072, "convention": "universal" },
+      { "id": "qwen-2.5-32b", "label": "Qwen 2.5 32B", "contextWindow": 131072, "convention": "universal" },
+      { "id": "gemma2-9b-it", "label": "Gemma 2 9B", "contextWindow": 8192, "convention": "universal" },
+      { "id": "llama-3.1-8b-instant", "label": "Llama 3.1 8B Instant", "contextWindow": 131072, "convention": "universal" }
+    ],
+    "openai-compatible": [
+      { "id": "llama3.3", "label": "ollama: llama3.3 (local)", "contextWindow": 131072, "convention": "universal" },
+      { "id": "qwen2.5:32b", "label": "ollama: qwen2.5:32b (local)", "contextWindow": 32768, "convention": "universal" },
+      { "id": "mistral", "label": "ollama: mistral (local)", "contextWindow": 32768, "convention": "universal" },
+      { "id": "phi4", "label": "ollama: phi4 (local)", "contextWindow": 16384, "convention": "universal" },
+      { "id": "gemma3", "label": "ollama: gemma3 (local)", "contextWindow": 8192, "convention": "universal" }
+    ]
+  },
   "free": [
     {
       "name": "OpenAI",
       "accent": "#10a37f",
       "convention": "gpt",
-      "blurb": "General-purpose, strong all-rounders.",
+      "blurb": "General-purpose, strong all-rounders. (via Puter demo)",
       "models": [
-        {
-          "id": "gpt-5.5",
-          "label": "GPT-5.5"
-        },
-        {
-          "id": "gpt-5.4",
-          "label": "GPT-5.4"
-        },
-        {
-          "id": "gpt-5.4-mini",
-          "label": "GPT-5.4 Mini"
-        },
-        {
-          "id": "gpt-5.4-nano",
-          "label": "GPT-5.4 Nano"
-        },
-        {
-          "id": "gpt-4o",
-          "label": "GPT-4o"
-        },
-        {
-          "id": "gpt-4o-mini",
-          "label": "GPT-4o Mini"
-        },
-        {
-          "id": "o4-mini",
-          "label": "o4-mini (reasoning)"
-        },
-        {
-          "id": "o3-mini",
-          "label": "o3-mini (reasoning)"
-        }
+        { "id": "gpt-5.5", "label": "GPT-5.5", "contextWindow": 128000 },
+        { "id": "gpt-5.4", "label": "GPT-5.4", "contextWindow": 128000 },
+        { "id": "gpt-5.4-mini", "label": "GPT-5.4 Mini", "contextWindow": 128000 },
+        { "id": "gpt-5.4-nano", "label": "GPT-5.4 Nano", "contextWindow": 128000 },
+        { "id": "gpt-4o", "label": "GPT-4o", "contextWindow": 128000 },
+        { "id": "gpt-4o-mini", "label": "GPT-4o Mini", "contextWindow": 128000 },
+        { "id": "o4-mini", "label": "o4-mini (reasoning)", "contextWindow": 128000 },
+        { "id": "o3-mini", "label": "o3-mini (reasoning)", "contextWindow": 128000 }
       ]
     },
     {
       "name": "Anthropic",
       "accent": "#d97757",
       "convention": "claude",
-      "blurb": "Careful and structured \u2014 great at following detailed instructions.",
+      "blurb": "Careful and structured — great at following detailed instructions.",
       "models": [
-        {
-          "id": "claude-opus-5",
-          "label": "Claude Opus 5"
-        },
-        {
-          "id": "claude-sonnet-5",
-          "label": "Claude Sonnet 5"
-        },
-        {
-          "id": "claude-haiku-4-5",
-          "label": "Claude Haiku 4.5"
-        },
-        {
-          "id": "claude-3-5-sonnet",
-          "label": "Claude 3.5 Sonnet"
-        }
+        { "id": "claude-opus-5", "label": "Claude Opus 5", "contextWindow": 200000 },
+        { "id": "claude-sonnet-5", "label": "Claude Sonnet 5", "contextWindow": 200000 },
+        { "id": "claude-haiku-4-5", "label": "Claude Haiku 4.5", "contextWindow": 200000 },
+        { "id": "claude-3-5-sonnet", "label": "Claude 3.5 Sonnet", "contextWindow": 200000 }
       ]
     },
     {
@@ -70,30 +146,12 @@
       "convention": "gemini",
       "blurb": "Fast, multimodal, strong on long context.",
       "models": [
-        {
-          "id": "gemini-3.1-pro",
-          "label": "Gemini 3.1 Pro"
-        },
-        {
-          "id": "gemini-3.7-flash",
-          "label": "Gemini 3.7 Flash"
-        },
-        {
-          "id": "gemini-3.6-flash",
-          "label": "Gemini 3.6 Flash"
-        },
-        {
-          "id": "gemini-3.5-flash-lite",
-          "label": "Gemini 3.5 Flash-Lite"
-        },
-        {
-          "id": "gemini-2.5-pro",
-          "label": "Gemini 2.5 Pro"
-        },
-        {
-          "id": "gemini-2.5-flash",
-          "label": "Gemini 2.5 Flash"
-        }
+        { "id": "gemini-3.1-pro", "label": "Gemini 3.1 Pro", "contextWindow": 1000000 },
+        { "id": "gemini-3.7-flash", "label": "Gemini 3.7 Flash", "contextWindow": 1000000 },
+        { "id": "gemini-3.6-flash", "label": "Gemini 3.6 Flash", "contextWindow": 1000000 },
+        { "id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash-Lite", "contextWindow": 1000000 },
+        { "id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro", "contextWindow": 1000000 },
+        { "id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash", "contextWindow": 1000000 }
       ]
     },
     {
@@ -102,18 +160,9 @@
       "convention": "universal",
       "blurb": "Real-time aware, casual reasoning style.",
       "models": [
-        {
-          "id": "grok-4.6",
-          "label": "Grok 4.6"
-        },
-        {
-          "id": "grok-4",
-          "label": "Grok 4"
-        },
-        {
-          "id": "grok-3",
-          "label": "Grok 3"
-        }
+        { "id": "grok-4.6", "label": "Grok 4.6", "contextWindow": 131072 },
+        { "id": "grok-4", "label": "Grok 4", "contextWindow": 131072 },
+        { "id": "grok-3", "label": "Grok 3", "contextWindow": 131072 }
       ]
     },
     {
@@ -122,14 +171,8 @@
       "convention": "universal",
       "blurb": "Excellent at multi-step math & reasoning.",
       "models": [
-        {
-          "id": "deepseek-v3",
-          "label": "DeepSeek V3"
-        },
-        {
-          "id": "deepseek-r1",
-          "label": "DeepSeek R1 (reasoner)"
-        }
+        { "id": "deepseek-v3", "label": "DeepSeek V3", "contextWindow": 131072 },
+        { "id": "deepseek-r1", "label": "DeepSeek R1 (reasoner)", "contextWindow": 131072 }
       ]
     },
     {
@@ -138,26 +181,11 @@
       "convention": "universal",
       "blurb": "Open-weight, solid generalists.",
       "models": [
-        {
-          "id": "llama-4-maverick",
-          "label": "Llama 4 Maverick"
-        },
-        {
-          "id": "llama-4-scout",
-          "label": "Llama 4 Scout"
-        },
-        {
-          "id": "llama-3.3-70b",
-          "label": "Llama 3.3 70B"
-        },
-        {
-          "id": "llama-3.1-405b",
-          "label": "Llama 3.1 405B"
-        },
-        {
-          "id": "llama-3.1-8b",
-          "label": "Llama 3.1 8B"
-        }
+        { "id": "llama-4-maverick", "label": "Llama 4 Maverick", "contextWindow": 131072 },
+        { "id": "llama-4-scout", "label": "Llama 4 Scout", "contextWindow": 131072 },
+        { "id": "llama-3.3-70b", "label": "Llama 3.3 70B", "contextWindow": 131072 },
+        { "id": "llama-3.1-405b", "label": "Llama 3.1 405B", "contextWindow": 131072 },
+        { "id": "llama-3.1-8b", "label": "Llama 3.1 8B", "contextWindow": 131072 }
       ]
     },
     {
@@ -166,18 +194,9 @@
       "convention": "universal",
       "blurb": "Efficient, fast, strong at code.",
       "models": [
-        {
-          "id": "mistral-large",
-          "label": "Mistral Large"
-        },
-        {
-          "id": "mistral-small",
-          "label": "Mistral Small"
-        },
-        {
-          "id": "mixtral-8x22b",
-          "label": "Mixtral 8x22B"
-        }
+        { "id": "mistral-large", "label": "Mistral Large", "contextWindow": 32768 },
+        { "id": "mistral-small", "label": "Mistral Small", "contextWindow": 32768 },
+        { "id": "mixtral-8x22b", "label": "Mixtral 8x22B", "contextWindow": 65536 }
       ]
     },
     {
@@ -186,18 +205,9 @@
       "convention": "universal",
       "blurb": "Strong multilingual performance.",
       "models": [
-        {
-          "id": "qwen3-235b",
-          "label": "Qwen3 235B"
-        },
-        {
-          "id": "qwen3-32b",
-          "label": "Qwen3 32B"
-        },
-        {
-          "id": "qwen2.5-72b",
-          "label": "Qwen2.5 72B"
-        }
+        { "id": "qwen3-235b", "label": "Qwen3 235B", "contextWindow": 32768 },
+        { "id": "qwen3-32b", "label": "Qwen3 32B", "contextWindow": 32768 },
+        { "id": "qwen2.5-72b", "label": "Qwen2.5 72B", "contextWindow": 32768 }
       ]
     },
     {
@@ -206,18 +216,9 @@
       "convention": "universal",
       "blurb": "Lightweight open models, good for quick drafts.",
       "models": [
-        {
-          "id": "gemma-4-27b",
-          "label": "Gemma 4 27B"
-        },
-        {
-          "id": "gemma-4-9b",
-          "label": "Gemma 4 9B"
-        },
-        {
-          "id": "gemma-2-27b",
-          "label": "Gemma 2 27B"
-        }
+        { "id": "gemma-4-27b", "label": "Gemma 4 27B", "contextWindow": 8192 },
+        { "id": "gemma-4-9b", "label": "Gemma 4 9B", "contextWindow": 8192 },
+        { "id": "gemma-2-27b", "label": "Gemma 2 27B", "contextWindow": 8192 }
       ]
     },
     {
@@ -226,10 +227,7 @@
       "convention": "universal",
       "blurb": "Long-context specialist (Kimi).",
       "models": [
-        {
-          "id": "kimi-k2",
-          "label": "Kimi K2"
-        }
+        { "id": "kimi-k2", "label": "Kimi K2", "contextWindow": 131072 }
       ]
     },
     {
@@ -238,14 +236,8 @@
       "convention": "universal",
       "blurb": "Fast open-weight all-rounder (GLM).",
       "models": [
-        {
-          "id": "glm-4.6",
-          "label": "GLM-4.6"
-        },
-        {
-          "id": "glm-4.5",
-          "label": "GLM-4.5"
-        }
+        { "id": "glm-4.6", "label": "GLM-4.6", "contextWindow": 131072 },
+        { "id": "glm-4.5", "label": "GLM-4.5", "contextWindow": 131072 }
       ]
     },
     {
@@ -254,60 +246,30 @@
       "convention": "universal",
       "blurb": "Compact, efficient small models.",
       "models": [
-        {
-          "id": "phi-4",
-          "label": "Phi-4"
-        },
-        {
-          "id": "phi-3.5",
-          "label": "Phi-3.5"
-        }
+        { "id": "phi-4", "label": "Phi-4", "contextWindow": 16384 },
+        { "id": "phi-3.5", "label": "Phi-3.5", "contextWindow": 16384 }
       ]
     }
   ],
   "freeCount": 42,
   "byok": {
     "claude": [
-      {
-        "id": "claude-opus-5",
-        "label": "Claude Opus 5"
-      },
-      {
-        "id": "claude-sonnet-5",
-        "label": "Claude Sonnet 5"
-      },
-      {
-        "id": "claude-haiku-4-5",
-        "label": "Claude Haiku 4.5"
-      }
+      { "id": "claude-opus-5", "label": "Claude Opus 5", "contextWindow": 200000 },
+      { "id": "claude-sonnet-5", "label": "Claude Sonnet 5", "contextWindow": 200000 },
+      { "id": "claude-haiku-4-5", "label": "Claude Haiku 4.5", "contextWindow": 200000 }
     ],
     "gemini": [
-      {
-        "id": "gemini-3.1-pro",
-        "label": "Gemini 3.1 Pro"
-      },
-      {
-        "id": "gemini-3.7-flash",
-        "label": "Gemini 3.7 Flash"
-      }
+      { "id": "gemini-3.1-pro", "label": "Gemini 3.1 Pro", "contextWindow": 1000000 },
+      { "id": "gemini-3.7-flash", "label": "Gemini 3.7 Flash", "contextWindow": 1000000 }
     ]
   },
   "conventions": {
-    "claude": {
-      "mark": "\u25c6",
-      "label": "Claude"
-    },
-    "gpt": {
-      "mark": "\u2726",
-      "label": "GPT"
-    },
-    "gemini": {
-      "mark": "\u2733",
-      "label": "Gemini"
-    },
-    "universal": {
-      "mark": "\u25cf",
-      "label": "Universal"
-    }
+    "claude": { "mark": "◆", "label": "Claude" },
+    "gpt": { "mark": "✦", "label": "GPT" },
+    "gemini": { "mark": "✳", "label": "Gemini" },
+    "universal": { "mark": "●", "label": "Universal" },
+    "llama": { "mark": "🦙", "label": "Llama" },
+    "mistral": { "mark": "🌬", "label": "Mistral" },
+    "qwen": { "mark": "◐", "label": "Qwen" }
   }
 }

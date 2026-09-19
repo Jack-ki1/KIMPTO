@@ -1,15 +1,21 @@
 {
-  "name": "Kimpto — Prompt Engineering Studio",
+  "name": "Kimpto — Prompt Engineering Studio for Open Models",
   "short_name": "Kimpto",
-  "description": "Turn a task description into several prompt-engineered versions, grounded in real prompting research.",
+  "description": "Turn one task into 8 prompt-engineered versions, tuned for Llama, Qwen, Mistral, Gemma, DeepSeek, Phi — 7 providers, no backend.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0e0e11",
-  "theme_color": "#0e0e11",
+  "background_color": "#0a0a0d",
+  "theme_color": "#7c5cff",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/favicon-32.png", "sizes": "32x32", "type": "image/png" },
+    { "src": "icons/favicon-64.png", "sizes": "64x64", "type": "image/png" }
+  ],
+  "screenshots": [
+    { "src": "docs/screenshots/hero.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Hero — prompt your goal into existence" },
+    { "src": "docs/screenshots/thread.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Thread — 8 technique cards" }
   ]
 }
