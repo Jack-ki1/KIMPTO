@@ -1,93 +1,54 @@
-# KIMPTO — Product and engineering roadmap
+# KIMPTO — Product and Engineering Roadmap
 
-## Product definition
+## Product Definition
 
-KIMPTO is a multimodal design-to-build prompt engine. It converts a natural-language idea, one or more visual references, or both into a structured implementation brief and a copy-ready prompt tailored to an AI coding agent.
+KIMPTO is a full-stack multimodal prompt engineering studio hosted on Vercel. It transforms natural-language ideas, UI screenshots, sketches, or study notes into structured, tool-aware Master Prompts (`Master`, `XML`, `DESIGN.md`, `AGENTS.md`) for coding agents, reasoning models, design generators, and local open-weight runtimes.
 
-It is not intended to compete as another full website builder. Its value is the quality of the context it gives to existing builders and coding agents.
+---
 
-## Why this product exists
+## Shipped in KIMPTO v3.0 (Current Production Baseline)
 
-The market already contains products that convert screenshots into code, visual site builders, design-reference archives, component registries and MCP integrations. Those solve adjacent parts of the workflow. KIMPTO's opportunity is to sit before code generation and produce a high-quality, tool-aware specification that combines:
+- **Multi-Goal Creative Engine (`Build`, `Study`, `Design`, `Write`)**: Dedicated prompt compilers for software engineering, exam revision/active recall, visual art-direction, and strategy/pitch writing.
+- **Offline Local Compiler + Browser Canvas Pixel Vision**: Zero-cost local compilation with automated swatch quantization, WCAG contrast checks, spatial band density scanning, 14 domain profiles, 6 craft presets, short-brief expansion, and imperative-lead sanitization.
+- **Server-Side Gemini Multimodal Proxy (`/api/generate`)**: Hardened Vercel Node.js function using `@google/genai`, strict allowlists, payload/MIME validation, rate limiting, and automatic local fallback.
+- **20 Target Adapters & 4 Export Serializers**: Claude Code, Cursor, Codex, Lovable, Bolt, v0, Windsurf, Ollama, DeepSeek, Gemini, Claude, ChatGPT, Perplexity, and more—exportable as `Master`, `XML`, `DESIGN.md`, or `AGENTS.md`.
+- **Workspace Ecosystem**:
+  - Interactive 2D Studio Desk showcase (`HomeView`).
+  - Responsive split-pane Studio Workbench with live signal preview, one-click refinement chips, and custom directive injection.
+  - Filterable Template Blueprints (`TemplatesView`), History Log, and Saved Vault.
+  - Settings & Font Lab (`SettingsView`) with Light/Dark theme switcher, live font pairing/sizing, Free AI tool presets, and JSON workspace backup.
+- **Production Hardening & Vercel Readiness**: `next@15.5.29`, `vercel.json` function config, CSP + HSTS security headers, and strict client storage sanitization.
 
-- The user's intent and business requirements.
-- What can actually be observed in the visual reference.
-- Design-system and page-architecture decisions.
-- Interaction and motion behaviour.
-- A deliberate decision about whether 3D is needed and how it should be built.
-- A feasible implementation sequence for a selected coding agent.
-- Testable completion criteria and explicit assumptions.
+---
 
-## Release 1 — Working foundation (included)
+## Next Planned Milestones
 
-- Idea, image and combined input modes.
-- Up to two PNG/JPEG/WebP references with client-side compression.
-- Reference intent selector: interface recreation, visual style, real image asset, sketch/wireframe.
-- Target-specific output for Claude Code, Cursor, Lovable, Bolt, v0, Replit Agent, Windsurf, Codex, Google AI Studio and universal agents.
-- Framework selector, motion intensity, 3D exploration, responsive requirements and implementation depth.
-- Gemini multimodal analysis through a server-side route.
-- Explicit observation/assumption distinction.
-- Master prompt, visual blueprint, motion/3D plan, build sequence and acceptance criteria.
-- Markdown export, copy actions, local history and local saved library.
-- Rule-based offline draft that does not pretend to inspect image pixels.
-- Vercel-compatible Next.js application and environment-variable setup.
+### Phase 2 — Two-Pass Verification & Interactive Diffing
+1. Expose editable visual evidence cards before prompt synthesis so users can override detected layout bands or swatches directly.
+2. Add side-by-side reference comparison for dual-screenshot workflows.
+3. Add repository-tree upload (`package.json` / folder structure) for repo-aware enhancement prompts.
 
-## Release 2 — Evidence-first analysis
-
-Goal: increase screenshot fidelity and reduce hallucination.
-
-1. Split generation into two model passes: visual evidence extraction, then prompt synthesis.
-2. Record per-observation confidence and evidence source (image, user brief or recommendation).
-3. Add screen-region descriptions and a layout map: viewport, header, hero, content columns, cards, footer and overlays.
-4. Add side-by-side reference comparison and contradiction detection for multiple screenshots.
-5. Allow the user to correct extracted details before synthesising the master prompt.
-6. Add a structured design-token output with colour samples, type hierarchy, spacing scale, radii, borders and shadows.
-7. Add screenshot crops and multiple viewport captures.
-
-## Release 3 — Motion and 3D intelligence
-
-Goal: translate visual ambition into technically defensible implementation decisions.
-
-1. Classify the visual treatment as static, CSS motion, SVG/Lottie, Rive, Canvas/WebGL or real-time 3D.
-2. Generate a scene specification for true 3D: objects, geometry source, camera, lighting, materials, environment, interactions, responsive behaviour, loading and fallback.
-3. Produce a motion timeline: trigger, initial state, end state, timing recommendation, easing, stagger, scroll coupling and reduced-motion behaviour.
-4. Add model/asset requirements: GLB/GLTF, texture size, polygon budget, compression, lazy loading and poster state.
-5. Add Three.js / React Three Fiber / Drei / Spline / GSAP / Motion / Rive-specific output variants.
-6. Add performance budgets for LCP, CLS, JS size and 3D loading.
-
-## Release 4 — Project-aware and tool-aware output
-
-Goal: make KIMPTO aware of the target codebase and builder limitations.
-
-1. Add optional project context: repository URL, package manifest, folder tree and existing design conventions.
-2. Generate repo-aware instructions that reuse components and avoid destructive rewrites.
-3. Add tool-specific adapters and validation for Cursor, Claude Code, Codex, Lovable, Bolt, v0 and Replit.
-4. Add shadcn/ui, 21st.dev, Aceternity, React Bits and other registry recommendations only when relevant to the design.
-5. Produce `AGENTS.md`, `DESIGN.md`, `motion-system.md`, asset manifests and implementation tickets as optional exports.
-6. Add Figma URL ingestion through official Figma MCP or approved APIs, with the user's permission.
-
-## Release 5 — Visual iteration and quality assurance
+### Phase 3 — Visual QA & Iteration Loop
 
 Goal: close the loop between prompt and implementation.
 
-1. Accept a screenshot of the generated result.
-2. Compare generated output against the initial reference.
-3. Detect high-impact layout, spacing, colour, hierarchy and asset differences.
-4. Generate a precise fix prompt instead of rewriting the entire site.
-5. Maintain a visual iteration history with before/after screenshots.
-6. Score prompt readiness and implementation completeness using a documented rubric.
+1. Accept a screenshot of the generated result and compare it against the initial reference via Pixel Vision.
+2. Detect high-impact layout, spacing, colour, hierarchy and asset differences.
+3. Generate a targeted surgical fix prompt instead of rewriting the entire site.
+4. Score prompt readiness and implementation completeness using the documented rubric below.
 
-## Release 6 — Accounts and collaboration
+### Phase 4 — Deep Tool & Figma Ingestion
 
-Only add persistent backend services when users need cross-device access or teams.
+1. Add optional project context ingestion (`package.json`, folder tree, existing Tailwind/CSS tokens) for non-destructive codebase enhancements.
+2. Add `motion-system.md` and asset manifest exports alongside `DESIGN.md` and `AGENTS.md`.
+3. Add Figma URL ingestion through official Figma MCP or approved APIs, with explicit user permission and SSRF safeguards.
 
+### Phase 5 — Accounts & Collaboration (Optional Cloud Tier)
+
+Only introduce persistent backend databases when users need cross-device workspaces or team sharing:
 - Authentication and user-owned projects.
-- Database-backed history and prompt library.
-- Cloud image storage with retention controls.
-- Team workspaces and shared brand/design systems.
-- Usage metering, model choice and billing.
-- Durable rate limiting, abuse detection and per-user quotas.
-- Prompt templates and community contributions.
+- Database-backed history, team prompt vaults, and shared design systems.
+- Durable distributed rate limiting (e.g., Upstash Redis), usage quotas, and per-user audit trails.
 
 ## Prompt-quality rubric
 
@@ -113,10 +74,10 @@ Evaluate prompt outputs for factual grounding, coverage, actionability, stack co
 
 ## Security and operational guardrails
 
-- Keep provider keys server-side or in session memory only; never persist them in browser localStorage or commit them to Git.
-- If using a shared server-side key on a public deployment, add durable rate limiting and authentication before inviting external traffic. The included in-memory limiter is only a lightweight guard.
-- Validate MIME types and file sizes; compress references before sending them to the model.
+- Keep provider keys strictly server-side (`process.env.GEMINI_API_KEY`); never collect or persist API keys in browser UI or `localStorage`, and never commit secrets to Git.
+- If using a shared server-side key on a public deployment, add durable distributed rate limiting and authentication before inviting external traffic. The included in-memory limiter is a lightweight per-instance guard.
+- Validate MIME types, base64 payloads, model allowlists, and file sizes server-side before forwarding to upstream AI models.
 - Avoid fetching arbitrary user URLs from the server until SSRF protection, domain allowlists, redirect validation and timeouts are implemented.
-- Do not store uploaded images without an explicit retention policy and user-visible deletion controls.
-- Do not send image or prompt content to analytics by default.
+- Do not store uploaded images on servers without an explicit retention policy and user-visible deletion controls.
+- Do not send image or prompt content to third-party analytics by default.
 - Respect source-site rights: describe and recreate the user's supplied design reference; do not claim ownership of third-party logos, images or protected assets.

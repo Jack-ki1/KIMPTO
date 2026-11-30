@@ -1,394 +1,1544 @@
 "use client";
 
 import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from "react";
-import { buildLocalDraft } from "@/lib/prompt-engine";
-import type { BuildTarget, HistoryEntry, InputMode, PromptPackage } from "@/lib/types";
+import { MotionConfig } from "motion/react";
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  Image as ImageIcon,
+  Layers,
+  Lightbulb,
+  Moon,
+  Plus,
+  RotateCcw,
+  Search,
+  Sun,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import HomeView from "@/components/HomeView";
+import OutputWorkbench, { type PipelineStage } from "@/components/OutputWorkbench";
+import SettingsView from "@/components/SettingsView";
+import TemplatesView from "@/components/TemplatesView";
+import { analyzeImageCanvas } from "@/lib/image-analyzer";
+import {
+  analyzeBrief,
+  buildLocalPromptPackage,
+  refinePromptPackage,
+} from "@/lib/prompt-engine";
+import {
+  DEFAULT_SETTINGS,
+  FREE_AI_TOOLS,
+  SETTINGS_STORAGE_KEY,
+  applyStudioSettingsToDom,
+  loadStudioSettings,
+} from "@/lib/settings";
+import type {
+  BuildTarget,
+  CraftPreset,
+  GoalCategory,
+  HistoryEntry,
+  InputMode,
+  PromptPackage,
+  PromptTemplate,
+  RefinementAction,
+  StudioSettings,
+  VisualAnalysisReport,
+} from "@/lib/types";
 
-type RefImage = { id: string; name: string; mimeType: string; base64: string; preview: string; size: number };
-type NavKey = "studio" | "history" | "library";
-type OutputTab = "master" | "visual" | "motion" | "build" | "qa";
-
-const TARGETS: BuildTarget[] = ["Claude Code", "Cursor", "Lovable", "Bolt", "v0", "Replit Agent", "Windsurf", "OpenAI Codex", "Google AI Studio", "Universal"];
-const FRAMEWORKS = ["Next.js + React + Tailwind CSS", "React + Vite + Tailwind CSS", "HTML + CSS + JavaScript", "Vue + Tailwind CSS", "SvelteKit", "Astro", "Three.js + vanilla JavaScript", "Existing project — inspect first"];
-const EXAMPLES = [
-  { tag: "3D / immersive", title: "A spatial product launch", text: "Build an immersive launch website for a premium electric motorcycle. The opening screen has a dramatic studio-lit 3D motorcycle in the centre, subtle camera orbit, scroll-led storytelling, technical specification sections and a configurator. It should feel premium, precise and cinematic, not like a generic automotive template." },
-  { tag: "Editorial / motion", title: "A creative studio portfolio", text: "Create an award-level digital portfolio for an independent creative studio. Use oversized editorial typography, a restrained monochrome palette, asymmetric project cards, image reveals, horizontal scroll storytelling and a distinctive contact finale. Make the site feel tactile and art-directed." },
-  { tag: "Product / SaaS", title: "An AI analytics platform", text: "Design a premium website for an AI-powered music intelligence platform. It needs a strong product hero, interactive analytics preview, artist discovery workflow, market insights, pricing, customer proof and clear conversion paths. Use a refined dark interface with vivid chart accents and polished data visualisations." },
-  { tag: "Commerce / 3D", title: "An interactive food experience", text: "Build a restaurant website where customers assemble a meal on a 3D plate. Ingredients should appear as the user selects them, arrange themselves naturally on the plate, update the order summary and lead into a clear checkout experience. Make it accessible and fast on mobile, with a lightweight 3D fallback." }
-];
-
-const ICON_PATHS: Record<string, string> = {
-  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1L19 15Z",
-  bulb: "M9 18h6m-5 4h4m-2-20a7 7 0 0 0-4 12.7c.6.5 1 1.1 1 2.3h6c0-1.2.4-1.8 1-2.3A7 7 0 0 0 12 2Z",
-  image: "M4 5h16v14H4zM8 10h.01M20 15l-5-5-7 8",
-  layers: "m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5",
-  clock: "M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
-  book: "M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22.5v-17ZM4 18.5A2.5 2.5 0 0 1 6.5 16H20",
-  plus: "M12 5v14m-7-7h14",
-  arrow: "M5 12h14m-6-6 6 6-6 6",
-  upload: "M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4",
-  close: "m18 6-12 12M6 6l12 12",
-  copy: "M8 8V4h12v12h-4M4 8h12v12H4z",
-  download: "M12 3v12m-5-5 5 5 5-5M4 20h16",
-  check: "m5 12 4 4L19 6",
-  chevron: "m9 18 6-6-6-6",
-  settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v2m0 16v2m10-10h-2M4 12H2m17.1-7.1-1.4 1.4M6.3 17.7l-1.4 1.4m14.2 0-1.4-1.4M6.3 6.3 4.9 4.9",
-  wand: "m15 4 5 5M3 21l3.5-.8L19 7.7 16.3 5 3.8 17.5 3 21Zm8-15 1-3 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z",
-  external: "M14 4h6v6m0-6-9 9M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6",
-  code: "m8 8-4 4 4 4m8-8 4 4-4 4m-3-11-2 14",
-  monitor: "M3 4h18v13H3zM8 21h8m-4-4v4",
-  rotate: "M20 7v5h-5M4 17v-5h5m-3.1-3A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.1 2",
-  menu: "M4 6h16M4 12h16M4 18h16",
-  trash: "M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3",
-  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
-  file: "M6 3h8l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6",
-  checkCircle: "M21 11.1V12a9 9 0 1 1-5.3-8.2M21 4 11 14l-3-3"
+type RefImage = {
+  id: string;
+  name: string;
+  mimeType: string;
+  base64: string;
+  preview: string;
+  size: number;
+  analysis: VisualAnalysisReport;
 };
 
-function Icon({ name, size = 18, strokeWidth = 1.8 }: { name: string; size?: number; strokeWidth?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON_PATHS[name] || ICON_PATHS.spark}/></svg>;
-}
+type PageKey = "home" | "studio" | "templates" | "history" | "library" | "settings";
 
-function uid() { return Math.random().toString(36).slice(2, 10); }
-
-async function compressImage(file: File): Promise<RefImage> {
-  if (!file.type.startsWith("image/")) throw new Error(`${file.name} is not an image.`);
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Use a PNG, JPEG or WebP image.");
-  const bitmap = await createImageBitmap(file);
-  const maxEdge = 1600;
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Your browser could not process this image.");
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  let blob: Blob | null = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.84));
-  if (!blob) throw new Error("Could not compress this image.");
-  let quality = 0.84;
-  while (blob.size > 1_050_000 && quality > 0.42) {
-    quality -= 0.08;
-    blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", quality));
-    if (!blob) break;
+const GOAL_CONFIG: Record<
+  GoalCategory,
+  {
+    label: string;
+    shortLabel: string;
+    worldClass: string;
+    placeholder: string;
+    targetLabel: string;
+    stackLabel: string;
+    targets: BuildTarget[];
+    stacks: string[];
+    depths: string[];
   }
-  if (!blob || blob.size > 1_050_000) throw new Error("This image is too large after compression. Try a smaller screenshot.");
+> = {
+  build: {
+    label: "Build & Code",
+    shortLabel: "Build",
+    worldClass: "world-indigo",
+    placeholder:
+      "Describe the website, app, or 3D experience — users, layout, interactions, aesthetic tone, and constraints...",
+    targetLabel: "Coding agent / AI",
+    stackLabel: "Stack",
+    targets: [
+      "Claude Code",
+      "Cursor",
+      "Lovable",
+      "Bolt",
+      "v0",
+      "Replit Agent",
+      "Windsurf",
+      "OpenAI Codex",
+      "Google AI Studio",
+      "DeepSeek",
+      "Ollama (Local Free)",
+      "Universal",
+    ],
+    stacks: [
+      "Next.js + React + Tailwind CSS",
+      "React + Vite + Tailwind CSS",
+      "HTML + CSS + JavaScript",
+      "Vue + Tailwind CSS",
+      "SvelteKit",
+      "Astro",
+      "Three.js + vanilla JavaScript",
+      "Existing project — inspect first",
+    ],
+    depths: [
+      "Production-ready",
+      "High-fidelity prototype",
+      "Frontend only",
+      "Concept exploration",
+      "Existing codebase enhancement",
+    ],
+  },
+  study: {
+    label: "Study & Revise",
+    shortLabel: "Study",
+    worldClass: "world-emerald",
+    placeholder:
+      "What subject or topic are you revising? Mention your exam date, syllabus scope, or paste tricky concepts...",
+    targetLabel: "Study AI",
+    stackLabel: "Study method",
+    targets: [
+      "Claude",
+      "ChatGPT",
+      "Gemini",
+      "DeepSeek",
+      "Perplexity",
+      "Ollama (Local Free)",
+      "Universal",
+    ],
+    stacks: [
+      "Active Recall & Mock Exam",
+      "Feynman First-Principles Deep Dive",
+      "Structured Study Guide & Summary",
+      "Essay & Argument Blueprint",
+      "Step-by-Step Problem Coach",
+    ],
+    depths: [
+      "Exam-ready mastery",
+      "Quick 20-min crash review",
+      "Deep conceptual intuition",
+      "Beginner friendly",
+    ],
+  },
+  design: {
+    label: "Design & Visual",
+    shortLabel: "Design",
+    worldClass: "world-coral",
+    placeholder:
+      "Describe the brand world, UI style, 3D scene, lighting mood, materials, or attach a reference screenshot...",
+    targetLabel: "Design tool",
+    stackLabel: "Deliverable",
+    targets: ["Figma / Design AI", "Midjourney / Image AI", "Claude / Gemini", "Universal"],
+    stacks: [
+      "UI & Design System Direction",
+      "Brand Identity & Colour Language",
+      "3D Scene & Lighting Brief",
+      "Visual Storyboard & Shot List",
+    ],
+    depths: ["Art-directed specification", "Moodboard & token direction", "Quick visual prompt"],
+  },
+  write: {
+    label: "Write & Plan",
+    shortLabel: "Write",
+    worldClass: "world-amber",
+    placeholder:
+      "Describe the essay, product spec, pitch deck, lesson plan, or strategy document you want to craft...",
+    targetLabel: "Writing AI",
+    stackLabel: "Format",
+    targets: [
+      "Claude",
+      "ChatGPT",
+      "Gemini",
+      "DeepSeek",
+      "Perplexity",
+      "Ollama (Local Free)",
+      "Universal",
+    ],
+    stacks: [
+      "Product Strategy & PRD",
+      "Pitch & Storytelling Narrative",
+      "Workshop / Lesson Plan",
+      "Research & Analytical Essay",
+    ],
+    depths: ["Executive / publication ready", "Structured outline + draft", "Concise brief"],
+  },
+};
+
+const QUICK_SAMPLES: Array<{ goal: GoalCategory; idea: string; threeD: boolean; motion: string }> = [
+  {
+    goal: "build",
+    threeD: true,
+    motion: "Cinematic",
+    idea: "Build an immersive launch website for a premium electric motorcycle. The opening screen has a dramatic studio-lit 3D motorcycle in the centre, subtle camera orbit, scroll-led storytelling, technical specification sections and a finish configurator.",
+  },
+  {
+    goal: "study",
+    threeD: false,
+    motion: "Subtle",
+    idea: "Help me revise cellular respiration (glycolysis, Krebs cycle, oxidative phosphorylation) and enzyme inhibition for a biology exam in 5 days. Build a crystal-clear intuition summary, key mark-scheme traps, and quiz me actively.",
+  },
+  {
+    goal: "design",
+    threeD: false,
+    motion: "Balanced",
+    idea: "Create an editorial brand identity and UI visual direction for a botanical skincare studio with tactile cream paper textures, sage botanical greens, bold terracotta typography, and calm studio product lighting.",
+  },
+  {
+    goal: "write",
+    threeD: false,
+    motion: "Subtle",
+    idea: "Craft a crisp 10-slide pitch narrative for a climate hardware startup helping small commercial farms monitor soil carbon and irrigation with solar sensors.",
+  },
+];
+
+const uid = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+async function processImageFile(file: File): Promise<RefImage> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error(`"${file.name}" is not a supported image.`);
+  }
+  const url = URL.createObjectURL(file);
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error(`Could not decode "${file.name}".`));
+    el.src = url;
+  });
+
+  let blob: Blob | null = null;
+  let analysis: VisualAnalysisReport;
+  try {
+    const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas image processing is unavailable.");
+    ctx.drawImage(img, 0, 0, width, height);
+
+    analysis = await analyzeImageCanvas(canvas, file.name, img.naturalWidth, img.naturalHeight);
+    blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.86));
+    if (!blob) throw new Error(`Could not compress "${file.name}".`);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Image read failed."));
+    reader.onload = () =>
+      typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Image read failed."));
     reader.onerror = () => reject(new Error("Image read failed."));
     reader.readAsDataURL(blob!);
   });
+
   return {
-    id: uid(), name: file.name, mimeType: "image/webp", base64: dataUrl.split(",")[1],
-    preview: dataUrl, size: blob.size
+    id: uid(),
+    name: file.name,
+    mimeType: "image/webp",
+    base64: dataUrl.split(",")[1],
+    preview: dataUrl,
+    size: blob.size,
+    analysis,
   };
 }
 
 function toMarkdown(result: PromptPackage) {
-  return `# ${result.title}\n\n${result.summary}\n\n## Master build prompt\n\n${result.masterPrompt}\n\n## Visual analysis\n\n${result.visualRead.map(x => `- ${x}`).join("\n")}\n\n## Design tokens\n\n${result.designTokens.map(x => `- **${x.token}:** ${x.value} — ${x.rationale}`).join("\n")}\n\n## Page architecture\n\n${result.pageArchitecture.map(x => `### ${x.section}\n${x.purpose}\n\nLayout: ${x.layout}\n\n${x.keyDetails}`).join("\n\n")}\n\n## Interactions\n\n${result.interactionMap.map(x => `- **${x.trigger}:** ${x.behaviour} Implementation: ${x.implementation}`).join("\n")}\n\n## Motion plan\n\n${result.motionPlan.map(x => `- ${x}`).join("\n")}\n\n## 3D plan\n\n${result.threeDPlan.map(x => `- ${x}`).join("\n")}\n\n## Asset plan\n\n${result.assetPlan.map(x => `- **${x.asset}:** ${x.role} ${x.direction}`).join("\n")}\n\n## Build sequence\n\n${result.buildSequence.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\n## Acceptance criteria\n\n${result.acceptanceCriteria.map(x => `- [ ] ${x}`).join("\n")}\n\n## Assumptions\n\n${result.assumptions.map(x => `- ${x}`).join("\n")}\n`;
-}
-
-function sectionOutput(result: PromptPackage, tab: OutputTab) {
-  if (tab === "master") return result.masterPrompt;
-  if (tab === "visual") return [
-    "VISUAL READ", ...result.visualRead.map(x => `• ${x}`), "", "DESIGN TOKENS",
-    ...result.designTokens.map(x => `• ${x.token}: ${x.value}\n  ${x.rationale}`), "", "PAGE ARCHITECTURE",
-    ...result.pageArchitecture.map(x => `${x.section}\n${x.purpose}\nLayout: ${x.layout}\n${x.keyDetails}`)
-  ].join("\n");
-  if (tab === "motion") return ["INTERACTION MAP", ...result.interactionMap.map(x => `${x.trigger}\n${x.behaviour}\nImplementation: ${x.implementation}`), "", "MOTION PLAN", ...result.motionPlan.map(x => `• ${x}`), "", "3D PLAN", ...result.threeDPlan.map(x => `• ${x}`), "", "ASSET PLAN", ...result.assetPlan.map(x => `• ${x.asset}: ${x.role}\n  ${x.direction}`)].join("\n");
-  if (tab === "build") return ["BUILD SEQUENCE", ...result.buildSequence.map((x, i) => `${i + 1}. ${x}`), "", "IMPLEMENTATION ASSUMPTIONS", ...result.assumptions.map(x => `• ${x}`)].join("\n");
-  return ["ACCEPTANCE CRITERIA", ...result.acceptanceCriteria.map(x => `☐ ${x}`)].join("\n");
+  return `# ${result.title}\n\n${result.summary}\n\n${result.masterPrompt}\n`;
 }
 
 export default function Home() {
-  const [nav, setNav] = useState<NavKey>("studio");
+  const [settings, setSettings] = useState<StudioSettings>(DEFAULT_SETTINGS);
+  const [page, setPage] = useState<PageKey>("home");
+  const [goal, setGoal] = useState<GoalCategory>("build");
   const [mode, setMode] = useState<InputMode>("idea");
   const [idea, setIdea] = useState("");
   const [images, setImages] = useState<RefImage[]>([]);
   const [referenceIntent, setReferenceIntent] = useState("Recreate this interface faithfully");
   const [target, setTarget] = useState<BuildTarget>("Claude Code");
-  const [framework, setFramework] = useState(FRAMEWORKS[0]);
-  const [motion, setMotion] = useState("Cinematic");
+  const [framework, setFramework] = useState(GOAL_CONFIG.build.stacks[0]);
+  const [craftPreset, setCraftPreset] = useState<CraftPreset>("auto");
+  const [motionLevel, setMotionLevel] = useState("Cinematic");
   const [threeD, setThreeD] = useState(true);
   const [responsive, setResponsive] = useState(true);
-  const [depth, setDepth] = useState("Production-ready");
+  const [depth, setDepth] = useState(GOAL_CONFIG.build.depths[0]);
   const [additionalNotes, setAdditionalNotes] = useState("");
-  const [apiKey, setApiKey] = useState("");
-  const [model, setModel] = useState("gemini-3.8-flash");
-  const [serverConfigured, setServerConfigured] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const [serverConfigured, setServerConfigured] = useState(false);
+
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [stageIndex, setStageIndex] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [engine, setEngine] = useState<"AI engine" | "Offline draft">("Offline draft");
+  const [engineLabel, setEngineLabel] = useState<"Local compiler" | "Gemini multimodal">("Local compiler");
   const [result, setResult] = useState<PromptPackage | null>(null);
-  const [activeTab, setActiveTab] = useState<OutputTab>("master");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [library, setLibrary] = useState<HistoryEntry[]>([]);
+  const [archiveQuery, setArchiveQuery] = useState("");
+
   const fileRef = useRef<HTMLInputElement>(null);
   const ideaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    const initialSettings = loadStudioSettings();
+    setSettings(initialSettings);
+    applyStudioSettingsToDom(initialSettings);
+    setGoal(initialSettings.defaultGoal);
+    setThreeD(initialSettings.defaultThreeD);
+
     try {
-      setHistory(JSON.parse(localStorage.getItem("kimpto_visual_history_v1") || "[]"));
-      setLibrary(JSON.parse(localStorage.getItem("kimpto_visual_library_v1") || "[]"));
-    } catch { /* ignore malformed local history */ }
-    fetch("/api/status").then(r => r.json()).then(data => {
-      setServerConfigured(Boolean(data.serverKeyConfigured));
-      if (data.defaultModel) setModel(data.defaultModel);
-    }).catch(() => {});
+      const parsedHistory = JSON.parse(localStorage.getItem("kimpto_visual_history_v1") || "[]");
+      const parsedLibrary = JSON.parse(localStorage.getItem("kimpto_visual_library_v1") || "[]");
+      const isValidEntry = (item: unknown): item is HistoryEntry =>
+        Boolean(
+          item &&
+            typeof item === "object" &&
+            typeof (item as HistoryEntry).id === "string" &&
+            typeof (item as HistoryEntry).title === "string" &&
+            (item as HistoryEntry).result &&
+            typeof (item as HistoryEntry).result.masterPrompt === "string"
+        );
+      setHistory(Array.isArray(parsedHistory) ? parsedHistory.filter(isValidEntry).slice(0, 30) : []);
+      setLibrary(Array.isArray(parsedLibrary) ? parsedLibrary.filter(isValidEntry).slice(0, 50) : []);
+    } catch {
+      // ignore malformed local storage
+    }
+
+    fetch("/api/status")
+      .then((r) => r.json())
+      .then((data) => {
+        const hasKey = Boolean(data.serverKeyConfigured);
+        setServerConfigured(hasKey);
+      })
+      .catch(() => {});
   }, []);
 
+  function updateSettings(patch: Partial<StudioSettings>) {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      applyStudioSettingsToDom(next);
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore quota
+      }
+      return next;
+    });
+  }
+
   useEffect(() => {
-    localStorage.setItem("kimpto_visual_history_v1", JSON.stringify(history.slice(0, 30)));
+    try {
+      localStorage.setItem("kimpto_visual_history_v1", JSON.stringify(history.slice(0, 30)));
+    } catch {
+      // ignore quota
+    }
   }, [history]);
+
   useEffect(() => {
-    try { localStorage.setItem("kimpto_visual_library_v1", JSON.stringify(library.slice(0, 50))); } catch { /* storage may be disabled */ }
+    try {
+      localStorage.setItem("kimpto_visual_library_v1", JSON.stringify(library.slice(0, 50)));
+    } catch {
+      // ignore quota
+    }
   }, [library]);
 
-  const promptText = useMemo(() => result ? sectionOutput(result, activeTab) : "", [result, activeTab]);
-  const ready = mode === "idea" ? idea.trim().length >= 8 : mode === "image" ? images.length > 0 : idea.trim().length >= 8 && images.length > 0;
-  const connected = serverConfigured || apiKey.trim().length > 0;
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 3200);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  function selectGoal(nextGoal: GoalCategory, openStudio = false) {
+    const cfg = GOAL_CONFIG[nextGoal];
+    setGoal(nextGoal);
+    setTarget(cfg.targets[0]);
+    setFramework(cfg.stacks[0]);
+    setDepth(cfg.depths[0]);
+    if (nextGoal === "study" || nextGoal === "write") {
+      setThreeD(false);
+    } else {
+      setThreeD(settings.defaultThreeD);
+    }
+    if (openStudio) setPage("studio");
+  }
+
+  function applyFreeToolTarget(toolId: StudioSettings["freeAiTool"]) {
+    const tool = FREE_AI_TOOLS.find((t) => t.id === toolId);
+    updateSettings({
+      freeAiTool: toolId,
+      enginePreference: toolId === "local-compiler" ? "local" : settings.enginePreference,
+    });
+    if (tool) {
+      setTarget(tool.targetName);
+      setNotice(`Configured Studio for ${tool.name}.`);
+    }
+  }
+
+  function applyTemplate(tpl: PromptTemplate, autoGenerate = false) {
+    setGoal(tpl.goal);
+    setTarget(tpl.target);
+    setFramework(tpl.framework);
+    setDepth(tpl.depth);
+    setMotionLevel(tpl.motion);
+    setThreeD(tpl.threeD);
+    setMode("idea");
+    setIdea(tpl.idea);
+    setImages([]);
+    setResult(null);
+    setPage("studio");
+
+    if (autoGenerate) {
+      void runGeneration({
+        overrideGoal: tpl.goal,
+        overrideMode: "idea",
+        overrideIdea: tpl.idea,
+        overrideTarget: tpl.target,
+        overrideFramework: tpl.framework,
+        overrideDepth: tpl.depth,
+        overrideMotion: tpl.motion,
+        overrideThreeD: tpl.threeD,
+      });
+    } else {
+      setNotice(`Loaded "${tpl.title}" blueprint into Studio.`);
+      setTimeout(() => ideaRef.current?.focus(), 40);
+    }
+  }
+
+  const visualReports = useMemo(
+    () => (mode === "idea" ? [] : images.map((img) => img.analysis)),
+    [mode, images]
+  );
+
+  const liveAnalysis = useMemo(() => {
+    if (!idea.trim() && visualReports.length === 0) return null;
+    return analyzeBrief({
+      goal,
+      mode,
+      idea,
+      target,
+      framework,
+      motion: motionLevel,
+      threeD,
+      responsive,
+      depth,
+      additionalNotes,
+      imageNames: visualReports.map((v) => v.imageName),
+      referenceIntent,
+      craftPreset,
+      visualReports,
+    });
+  }, [goal, mode, idea, target, framework, craftPreset, motionLevel, threeD, responsive, depth, additionalNotes, referenceIntent, visualReports]);
+
+  const pipelineStages: PipelineStage[] = useMemo(
+    () => [
+      {
+        id: "intent",
+        label: "Intent & domain decomposition",
+        detail: liveAnalysis
+          ? `Identified ${liveAnalysis.goal.toUpperCase()} · ${liveAnalysis.profile.label}`
+          : "Parsing core objective and requirements",
+      },
+      {
+        id: "vision",
+        label: visualReports.length ? "Pixel DNA & layout scan" : "Structure & token synthesis",
+        detail: visualReports.length
+          ? `${visualReports[0].polarity} · ${visualReports[0].contrastRatio}:1 contrast · ${visualReports[0].swatches.length} swatches`
+          : `Structuring key sections, tone, and constraints`,
+      },
+      {
+        id: "arch",
+        label: goal === "study" ? "Active recall & trap mapping" : "Architecture, interactions & 3D check",
+        detail:
+          goal === "study"
+            ? "Building intuitive analogies, exam traps & gated quiz questions"
+            : liveAnalysis?.wants3D
+            ? "Configuring R3F/Three.js camera, lighting & static fallback"
+            : "Mapping components, state flows & file boundaries",
+      },
+      {
+        id: "compile",
+        label: `Consolidating Master Prompt for ${target}`,
+        detail: `Packaging everything into one unified prompt`,
+      },
+    ],
+    [liveAnalysis, visualReports, target, goal]
+  );
+
+  const ready =
+    mode === "idea"
+      ? idea.trim().length >= 2
+      : mode === "image"
+      ? images.length > 0
+      : idea.trim().length >= 2 && images.length > 0;
+
+  const ideaWordCount = idea.trim() ? idea.trim().split(/\s+/).length : 0;
+  const isShortBrief = (mode === "idea" || mode === "combined") && idea.trim().length >= 2 && ideaWordCount <= 5;
 
   async function addFiles(fileList: FileList | File[]) {
     setError("");
     const accepted = Array.from(fileList).slice(0, 2 - images.length);
-    if (!accepted.length) { setNotice("You can attach up to two reference images."); return; }
+    if (!accepted.length) {
+      setNotice("You can attach up to two reference images.");
+      return;
+    }
     const next: RefImage[] = [];
     for (const file of accepted) {
-      try { next.push(await compressImage(file)); }
-      catch (e) { setError(e instanceof Error ? e.message : "Image processing failed."); }
+      try {
+        next.push(await processImageFile(file));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Image processing failed.");
+      }
     }
-    setImages(prev => [...prev, ...next].slice(0, 2));
-    if (next.length) setNotice(`${next.length} reference image${next.length > 1 ? "s" : ""} added.`);
+    setImages((prev) => [...prev, ...next].slice(0, 2));
+    if (next.length) {
+      const swCount = next[0].analysis.swatches.length;
+      setNotice(
+        `Analysed ${next.length} image${next.length > 1 ? "s" : ""} (${next[0].analysis.polarity}, ${swCount} colour swatches extracted).`
+      );
+    }
   }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     if (event.target.files) void addFiles(event.target.files);
     event.target.value = "";
   }
+
   function onDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault(); setDragging(false);
+    event.preventDefault();
+    setDragging(false);
     if (event.dataTransfer.files) void addFiles(event.dataTransfer.files);
   }
 
-  async function generate() {
-    setError(""); setNotice("");
-    if (!ready) {
-      setError(mode === "image" ? "Add a screenshot or design reference to continue." : mode === "combined" ? "Add both a written idea and at least one reference image." : "Describe your idea in a little more detail.");
-      return;
+  async function runStageProgression(waitMsPerStep: number) {
+    for (let i = 0; i < 4; i++) {
+      setStageIndex(i);
+      await new Promise((r) => setTimeout(r, waitMsPerStep));
     }
-    setBusy(true);
-    try {
-      let nextResult: PromptPackage;
-      let nextEngine: "AI engine" | "Offline draft" = "AI engine";
-      if (!connected) {
-        nextResult = buildLocalDraft({ mode, idea, target, framework, motion, threeD, responsive, depth, additionalNotes, imageNames: mode === "idea" ? [] : images.map(x => x.name), referenceIntent });
-        nextEngine = "Offline draft";
-        setNotice(images.length ? "Offline draft created. Connect Gemini to analyse the image pixels and extract the actual visual design." : "Offline draft created. Connect Gemini for deeper reasoning and agent-specific prompt engineering.");
-      } else {
-        const response = await fetch("/api/generate", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            mode, idea, target, framework, motion, threeD, responsive, depth, additionalNotes, referenceIntent,
-            apiKey: apiKey.trim() || undefined, model,
-            images: (mode === "idea" ? [] : images).map(({ name, mimeType, base64 }) => ({ name, mimeType, base64 }))
-          })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || `Generation failed (${response.status}).`);
-        nextResult = data.result as PromptPackage;
-        nextEngine = "AI engine";
-        if (!nextResult?.masterPrompt) throw new Error("The response did not contain a complete master prompt.");
-        setNotice(`Analysed with ${data.model || model}. Your build specification is ready.`);
-      }
-      setResult(nextResult);
-      setEngine(nextEngine);
-      setActiveTab("master");
-      const entry: HistoryEntry = { id: uid(), title: nextResult.title || "Untitled prompt", mode, target, createdAt: Date.now(), result: nextResult };
-      setHistory(prev => [entry, ...prev].slice(0, 30));
-      setNav("studio");
-      setTimeout(() => document.getElementById("output-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong while generating the prompt.");
-    } finally { setBusy(false); }
   }
 
-  function copyText(value: string) {
-    navigator.clipboard?.writeText(value).then(() => setNotice("Copied to clipboard.")).catch(() => setError("Clipboard access was blocked by the browser."));
+  async function runGeneration(overrides?: {
+    overrideGoal?: GoalCategory;
+    overrideMode?: InputMode;
+    overrideIdea?: string;
+    overrideTarget?: BuildTarget;
+    overrideFramework?: string;
+    overrideDepth?: string;
+    overrideMotion?: string;
+    overrideThreeD?: boolean;
+  }) {
+    const activeGoal = overrides?.overrideGoal ?? goal;
+    const activeMode = overrides?.overrideMode ?? mode;
+    const activeIdea = overrides?.overrideIdea ?? idea;
+    const activeTarget = overrides?.overrideTarget ?? target;
+    const activeFramework = overrides?.overrideFramework ?? framework;
+    const activeDepth = overrides?.overrideDepth ?? depth;
+    const activeMotion = overrides?.overrideMotion ?? motionLevel;
+    const activeThreeD = overrides?.overrideThreeD ?? threeD;
+
+    setError("");
+    setNotice("");
+
+    const canRun =
+      activeMode === "idea"
+        ? activeIdea.trim().length >= 2
+        : activeMode === "image"
+        ? images.length > 0
+        : activeIdea.trim().length >= 2 && images.length > 0;
+
+    if (!canRun) {
+      if (activeMode === "image") {
+        setError("Attach a screenshot, sketch, or study diagram first — or switch to Idea mode.");
+      } else if (activeMode === "combined") {
+        setError(
+          images.length === 0
+            ? "Attach at least one reference image and add a short brief (e.g. 'SaaS analytics dashboard')."
+            : "Add a short brief describing what to build or change alongside your reference."
+        );
+        if (activeIdea.trim().length < 2) ideaRef.current?.focus();
+      } else {
+        setError("Enter a brief first — even 2 words like 'fitness app' or 'cell division' works, or load a starter sample.");
+        ideaRef.current?.focus();
+      }
+      return;
+    }
+
+    setBusy(true);
+    setStageIndex(0);
+    setPage("studio");
+
+    const notesWithOllama =
+      activeTarget === "Ollama (Local Free)" && settings.localOllamaModel
+        ? `${additionalNotes ? additionalNotes + "\n" : ""}Target local model: ${settings.localOllamaModel} (${settings.localEndpoint})`
+        : additionalNotes;
+
+    const currentReports = activeMode === "idea" ? [] : images.map((x) => x.analysis);
+
+    try {
+      let nextResult: PromptPackage;
+      let nextEngine: "Local compiler" | "Gemini multimodal" = "Local compiler";
+
+      const useGemini = settings.enginePreference === "gemini" && serverConfigured;
+
+      if (!useGemini) {
+        await runStageProgression(100);
+        nextResult = buildLocalPromptPackage({
+          goal: activeGoal,
+          mode: activeMode,
+          idea: activeIdea,
+          target: activeTarget,
+          framework: activeFramework,
+          motion: activeMotion,
+          threeD: activeThreeD,
+          responsive,
+          depth: activeDepth,
+          additionalNotes: notesWithOllama,
+          imageNames: activeMode === "idea" ? [] : images.map((x) => x.name),
+          referenceIntent,
+          craftPreset,
+          visualReports: currentReports,
+        });
+        nextEngine = "Local compiler";
+        setNotice("Compiled complete Master Prompt locally.");
+      } else {
+        const timer = setInterval(() => {
+          setStageIndex((prev) => (prev < 3 ? prev + 1 : prev));
+        }, 650);
+
+        try {
+          const response = await fetch("/api/generate", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              goal: activeGoal,
+              mode: activeMode,
+              idea: activeIdea,
+              target: activeTarget,
+              framework: activeFramework,
+              motion: activeMotion,
+              threeD: activeThreeD,
+              responsive,
+              depth: activeDepth,
+              additionalNotes: notesWithOllama,
+              referenceIntent,
+              craftPreset,
+              model: settings.geminiModel,
+              images: (activeMode === "idea" ? [] : images).map(({ name, mimeType, base64 }) => ({
+                name,
+                mimeType,
+                base64,
+              })),
+              visualReports: currentReports,
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(data.error || `Generation failed (${response.status}).`);
+          }
+          nextResult = data.result as PromptPackage;
+          nextEngine = "Gemini multimodal";
+          if (!nextResult?.masterPrompt) {
+            throw new Error("The response did not contain a complete master prompt.");
+          }
+          setNotice(`Compiled with ${data.model || settings.geminiModel}.`);
+        } catch (apiError) {
+          if (!settings.autoFallback) {
+            throw apiError;
+          }
+          await runStageProgression(90);
+          nextResult = buildLocalPromptPackage({
+            goal: activeGoal,
+            mode: activeMode,
+            idea: activeIdea,
+            target: activeTarget,
+            framework: activeFramework,
+            motion: activeMotion,
+            threeD: activeThreeD,
+            responsive,
+            depth: activeDepth,
+            additionalNotes: notesWithOllama,
+            imageNames: activeMode === "idea" ? [] : images.map((x) => x.name),
+            referenceIntent,
+            craftPreset,
+            visualReports: currentReports,
+          });
+          nextEngine = "Local compiler";
+          setNotice("Server AI unavailable — compiled complete Master Prompt locally.");
+        } finally {
+          clearInterval(timer);
+        }
+      }
+
+      setResult(nextResult);
+      setEngineLabel(nextEngine);
+
+      if (settings.autoSaveHistory) {
+        const entry: HistoryEntry = {
+          id: uid(),
+          title: nextResult.title || "Untitled prompt",
+          goal: nextResult.goal || activeGoal,
+          mode: activeMode,
+          target: activeTarget,
+          createdAt: Date.now(),
+          engine: nextEngine,
+          result: nextResult,
+        };
+        setHistory((prev) => [entry, ...prev].slice(0, 30));
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong while generating the prompt.");
+    } finally {
+      setBusy(false);
+    }
   }
+
+  function handleRefine(action: RefinementAction, customNote?: string) {
+    if (!result) return;
+    const refined = refinePromptPackage(result, action, customNote);
+    setResult(refined);
+    setNotice(
+      action === "custom"
+        ? "Applied custom directive to master prompt."
+        : `Refined master prompt (${action.replace("-", " ")}).`
+    );
+  }
+
+  function copyText(value: string, label = "Copied to clipboard.") {
+    navigator.clipboard
+      ?.writeText(value)
+      .then(() => setNotice(label))
+      .catch(() => setError("Clipboard access was blocked by the browser."));
+  }
+
   function downloadMarkdown() {
     if (!result) return;
     const blob = new Blob([toMarkdown(result)], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = `${(result.title || "kimpto-prompt").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.md`;
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(result.title || "kimpto-prompt")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
     setNotice("Markdown brief downloaded.");
   }
+
+  function exportWorkspaceBackup() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      settings,
+      history,
+      library,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kimpto-workspace-backup.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setNotice("Workspace backup JSON downloaded.");
+  }
+
   function saveCurrent() {
     if (!result) return;
-    const exists = library.some(x => x.result.masterPrompt === result.masterPrompt);
-    if (exists) { setNotice("This prompt is already in your library."); return; }
-    const entry: HistoryEntry = { id: uid(), title: result.title, mode, target, createdAt: Date.now(), result };
-    setLibrary(prev => [entry, ...prev].slice(0, 50)); setNotice("Saved to your library.");
+    const exists = library.some((x) => x.result.masterPrompt === result.masterPrompt);
+    if (exists) {
+      setNotice("This prompt is already saved in your library.");
+      return;
+    }
+    const entry: HistoryEntry = {
+      id: uid(),
+      title: result.title,
+      goal: result.goal || goal,
+      mode,
+      target,
+      createdAt: Date.now(),
+      engine: engineLabel,
+      result,
+    };
+    setLibrary((prev) => [entry, ...prev].slice(0, 50));
+    setNotice("Saved to your vault.");
   }
+
   function loadEntry(entry: HistoryEntry) {
-    setResult(entry.result); setTarget(entry.target); setMode(entry.mode); setActiveTab("master"); setNav("studio"); setError("");
-    setTimeout(() => document.getElementById("output-panel")?.scrollIntoView({ behavior: "smooth" }), 100);
+    const entryGoal = entry.goal || entry.result.goal || "build";
+    setGoal(entryGoal);
+    setResult(entry.result);
+    setTarget(entry.target);
+    setMode(entry.mode);
+    if (entry.engine) setEngineLabel(entry.engine);
+    setPage("studio");
+    setError("");
   }
+
   function startNew() {
-    setIdea(""); setImages([]); setResult(null); setError(""); setNotice(""); setMode("idea"); setNav("studio"); ideaRef.current?.focus();
+    setIdea("");
+    setImages([]);
+    setResult(null);
+    setError("");
+    setNotice("");
+    setMode("idea");
+    setPage("studio");
+    setTimeout(() => ideaRef.current?.focus(), 40);
   }
-  function removeHistory(id: string) { setHistory(prev => prev.filter(x => x.id !== id)); }
-  function removeLibrary(id: string) { setLibrary(prev => prev.filter(x => x.id !== id)); }
-  function useExample(example: typeof EXAMPLES[number]) { setMode("idea"); setIdea(example.text); setImages([]); setNav("studio"); setResult(null); setNotice(`Loaded example: ${example.title}`); setTimeout(() => ideaRef.current?.focus(), 50); }
+
+  function loadSample(index: number) {
+    const sample = QUICK_SAMPLES[index] || QUICK_SAMPLES[0];
+    const cfg = GOAL_CONFIG[sample.goal];
+    setGoal(sample.goal);
+    setTarget(cfg.targets[0]);
+    setFramework(cfg.stacks[0]);
+    setDepth(cfg.depths[0]);
+    setMode("idea");
+    setIdea(sample.idea);
+    setThreeD(sample.threeD);
+    setMotionLevel(sample.motion);
+    setImages([]);
+    setResult(null);
+    setPage("studio");
+    setTimeout(() => ideaRef.current?.focus(), 40);
+  }
+
+  const currentCfg = GOAL_CONFIG[goal];
+
+  const pageAccentTheme =
+    page === "home"
+      ? "theme-home"
+      : page === "studio"
+      ? `theme-studio ${currentCfg.worldClass}`
+      : page === "templates"
+      ? "theme-templates"
+      : page === "history"
+      ? "theme-history"
+      : page === "library"
+      ? "theme-library"
+      : "theme-settings";
+
+  const filteredArchiveEntries = useMemo(() => {
+    const source = page === "history" ? history : library;
+    const q = archiveQuery.trim().toLowerCase();
+    if (!q) return source;
+    return source.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.target.toLowerCase().includes(q) ||
+        item.result.summary.toLowerCase().includes(q)
+    );
+  }, [page, history, library, archiveQuery]);
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <button className="brand" onClick={startNew} aria-label="KIMPTO home">
-          <span className="brand-mark">K</span>
-          <span className="brand-word">KIMPTO</span>
-          <span className="brand-version">STUDIO</span>
-        </button>
-        <div className="side-caption">WORKSPACE</div>
-        <nav className="side-nav" aria-label="Workspace navigation">
-          <button className={nav === "studio" ? "nav-item active" : "nav-item"} onClick={() => setNav("studio")}><Icon name="spark" size={17}/> <span>Prompt studio</span><span className="nav-dot"/></button>
-          <button className={nav === "history" ? "nav-item active" : "nav-item"} onClick={() => setNav("history")}><Icon name="clock" size={17}/> <span>History</span><span className="nav-count">{history.length}</span></button>
-          <button className={nav === "library" ? "nav-item active" : "nav-item"} onClick={() => setNav("library")}><Icon name="book" size={17}/> <span>Saved prompts</span><span className="nav-count">{library.length}</span></button>
-        </nav>
-        <button className="new-prompt" onClick={startNew}><Icon name="plus" size={16}/> New prompt</button>
-        <div className="side-divider"/>
-        <div className="side-caption example-caption">START WITH AN EXAMPLE</div>
-        <div className="example-list">
-          {EXAMPLES.map((ex, i) => <button className="side-example" key={ex.title} onClick={() => useExample(ex)}><span className={`example-dot dot-${i}`}/><span><strong>{ex.title}</strong><small>{ex.tag}</small></span><Icon name="chevron" size={14}/></button>)}
-        </div>
-        <div className="sidebar-spacer"/>
-        <div className="side-engine-card">
-          <div className="engine-row"><span className={connected ? "status-led online" : "status-led"}/><span>{connected ? "AI engine connected" : "Offline draft mode"}</span></div>
-          <p>{connected ? "Gemini multimodal analysis is ready." : "Connect a Gemini key for visual analysis."}</p>
-          <button onClick={() => setShowSettings(true)}>{connected ? "Engine settings" : "Connect engine"} <Icon name="arrow" size={13}/></button>
-        </div>
-        <div className="sidebar-foot"><span className="privacy-lock">⌑</span> Keys stay in this session · No account required</div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <div className="crumb"><span>Workspace</span><Icon name="chevron" size={13}/><strong>{nav === "studio" ? "Prompt studio" : nav === "history" ? "History" : "Saved prompts"}</strong></div>
-          <div className="top-actions">
-            <span className="connection"><span className={connected ? "status-led online" : "status-led"}/>{connected ? "Connected" : "Offline"}</span>
-            <button className="settings-button" onClick={() => setShowSettings(true)}><Icon name="settings" size={16}/><span>Settings</span></button>
-            <div className="avatar">K</div>
-          </div>
-        </header>
-
-        {nav === "studio" ? (
-          <div className="page-content">
-            <section className="intro-row">
-              <div>
-                <div className="eyebrow"><span className="eyebrow-line"/> VISUAL PROMPT ENGINE</div>
-                <h1>Make the idea <em>buildable.</em></h1>
-                <p className="intro-copy">Describe what you imagine. Add a reference. Get the instructions your coding agent needs to build it.</p>
-              </div>
-              <div className="hero-orbit" aria-hidden="true"><div className="orbit-ring ring-one"/><div className="orbit-ring ring-two"/><div className="orbit-core"><Icon name="spark" size={26}/></div><span className="orbit-node node-a"/><span className="orbit-node node-b"/><span className="orbit-node node-c"/></div>
-            </section>
-
-            <div className="workspace-grid">
-              <section className="builder-panel">
-                <div className="panel-heading">
-                  <div><span className="step-number">01</span><div><h2>Give KIMPTO your starting point</h2><p>Start with an idea, a visual, or both together.</p></div></div>
-                  <span className="optional-label">INPUT</span>
-                </div>
-                <div className="mode-tabs" role="tablist" aria-label="Input mode">
-                  <button className={mode === "idea" ? "mode-tab selected" : "mode-tab"} onClick={() => setMode("idea")}><Icon name="bulb" size={16}/> Idea</button>
-                  <button className={mode === "image" ? "mode-tab selected" : "mode-tab"} onClick={() => setMode("image")}><Icon name="image" size={16}/> Image</button>
-                  <button className={mode === "combined" ? "mode-tab selected" : "mode-tab"} onClick={() => setMode("combined")}><Icon name="layers" size={16}/> Idea + image</button>
-                </div>
-                {(mode === "idea" || mode === "combined") && <div className="idea-field-wrap">
-                  <label htmlFor="idea-input">WHAT ARE WE BUILDING?</label>
-                  <textarea ref={ideaRef} id="idea-input" className="idea-input" value={idea} onChange={e => setIdea(e.target.value)} placeholder="Example: I want a cinematic website for a high-end architecture studio. The homepage should feel like walking through a building, with scroll-controlled camera movement, large editorial typography and quiet transitions…" rows={6}/>
-                  <div className="input-footer"><span>{idea.length.toLocaleString()} / 6,000 characters</span><button onClick={() => setIdea("")} disabled={!idea}>Clear text</button></div>
-                </div>}
-                {(mode === "image" || mode === "combined") && <div className="reference-area">
-                  <div className="reference-label-row"><label>VISUAL REFERENCES</label><span>Up to 2 images · PNG, JPG, WEBP</span></div><div className="reference-intent-row"><label htmlFor="reference-intent">REFERENCE INTENT</label><div className="select-wrap"><select id="reference-intent" value={referenceIntent} onChange={e => setReferenceIntent(e.target.value)}><option>Recreate this interface faithfully</option><option>Use this as a visual style reference</option><option>Use this image as a real website asset</option><option>Use this as a sketch or wireframe</option></select><Icon name="chevron" size={14}/></div></div>
-                  <div className={`dropzone ${dragging ? "dragging" : ""} ${images.length ? "has-images" : ""}`} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop} onClick={() => images.length < 2 && fileRef.current?.click()} role="button" tabIndex={0} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") fileRef.current?.click(); }}>
-                    {images.length === 0 ? <><div className="upload-icon"><Icon name="upload" size={20}/></div><strong>Drop your design here</strong><span>or <u>browse files</u> from your computer</span><small>Upload a screenshot, mockup, sketch or reference page</small></> : <div className="image-previews" onClick={e => e.stopPropagation()}>
-                      {images.map(image => <div className="image-thumb" key={image.id}><img src={image.preview} alt={`Preview of ${image.name}`}/><div className="thumb-meta"><strong>{image.name}</strong><small>{Math.round(image.size / 1024)} KB · compressed</small></div><button className="remove-image" onClick={() => setImages(prev => prev.filter(x => x.id !== image.id))} aria-label={`Remove ${image.name}`}><Icon name="close" size={14}/></button></div>)}
-                      {images.length < 2 && <button className="add-another" onClick={() => fileRef.current?.click()}><Icon name="plus" size={17}/> Add another reference</button>}
-                    </div>}
-                    <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={onFileChange}/>
-                  </div>
-                  <p className="reference-hint"><Icon name="eye" size={13}/> KIMPTO reads layout, hierarchy, colour, type, spacing and visible depth. Hidden behaviour is marked as an assumption.</p>
-                </div>}
-                <div className="panel-divider"/>
-                <div className="quick-options">
-                  <div className="quick-option"><label htmlFor="target-select">BUILD WITH</label><div className="select-wrap"><select id="target-select" value={target} onChange={e => setTarget(e.target.value as BuildTarget)}>{TARGETS.map(x => <option key={x}>{x}</option>)}</select><Icon name="chevron" size={14}/></div></div>
-                  <div className="quick-option"><label htmlFor="framework-select">PREFERRED STACK</label><div className="select-wrap"><select id="framework-select" value={framework} onChange={e => setFramework(e.target.value)}>{FRAMEWORKS.map(x => <option key={x}>{x}</option>)}</select><Icon name="chevron" size={14}/></div></div>
-                </div>
-                <button className="advanced-toggle" onClick={() => setShowAdvanced(v => !v)}><Icon name="settings" size={15}/>{showAdvanced ? "Hide advanced direction" : "Add advanced direction"}<span>{showAdvanced ? "−" : "+"}</span></button>
-                {showAdvanced && <div className="advanced-fields">
-                  <div className="quick-option"><label>MOTION AMBITION</label><div className="segmented">{["Subtle", "Balanced", "Cinematic"].map(x => <button key={x} className={motion === x ? "chosen" : ""} onClick={() => setMotion(x)}>{x}</button>)}</div></div>
-                  <div className="toggle-row"><div><strong>Explore real 3D</strong><small>Allow Three.js, React Three Fiber or Spline where justified.</small></div><button className={`switch ${threeD ? "on" : ""}`} onClick={() => setThreeD(v => !v)} role="switch" aria-checked={threeD}><span/></button></div>
-                  <div className="toggle-row"><div><strong>Responsive specification</strong><small>Include explicit mobile, tablet and desktop behaviour.</small></div><button className={`switch ${responsive ? "on" : ""}`} onClick={() => setResponsive(v => !v)} role="switch" aria-checked={responsive}><span/></button></div>
-                  <div className="quick-option"><label htmlFor="depth-select">IMPLEMENTATION DEPTH</label><div className="select-wrap"><select id="depth-select" value={depth} onChange={e => setDepth(e.target.value)}><option>Production-ready</option><option>High-fidelity prototype</option><option>Frontend only</option><option>Concept exploration</option><option>Existing codebase enhancement</option></select><Icon name="chevron" size={14}/></div></div>
-                  <div className="quick-option"><label htmlFor="notes-input">OTHER REQUIREMENTS <span>OPTIONAL</span></label><textarea id="notes-input" className="notes-input" value={additionalNotes} onChange={e => setAdditionalNotes(e.target.value)} placeholder="Brand rules, required pages, existing assets, must-have interactions, technical restrictions…" rows={3}/></div>
-                </div>}
-                {error && <div className="alert error-alert"><Icon name="close" size={15}/><span>{error}</span></div>}
-                <div className="generate-row"><div className="privacy-note"><Icon name="settings" size={13}/><span>{connected ? "Your prompt is processed with your configured Gemini key." : "Offline draft · connect an AI key for visual analysis."}</span></div><button className="generate-button" onClick={generate} disabled={busy || !ready}><span>{busy ? "Analysing your brief…" : "Generate build prompt"}</span>{busy ? <span className="spinner"/> : <Icon name="arrow" size={17}/>}</button></div>
-              </section>
-
-              <aside className="settings-column">
-                <section className="spec-card">
-                  <div className="spec-head"><div><span className="step-number">02</span><div><h3>Build specification</h3><p>Shape the output before it is written.</p></div></div><span className="spec-icon"><Icon name="wand" size={18}/></span></div>
-                  <div className="spec-line"><span>AI coding target</span><strong>{target}</strong></div>
-                  <div className="spec-line"><span>Framework</span><strong>{framework.split(" + ")[0]}</strong></div>
-                  <div className="spec-line"><span>Motion level</span><strong>{motion}</strong></div>
-                  <div className="spec-line"><span>3D exploration</span><strong className={threeD ? "yes-value" : "no-value"}>{threeD ? "Enabled" : "Off"}</strong></div>
-                  <div className="spec-line"><span>Responsive rules</span><strong>{responsive ? "Included" : "Basic"}</strong></div>
-                  <div className="spec-line"><span>Depth</span><strong>{depth}</strong></div>
-                  <button className="edit-spec" onClick={() => setShowAdvanced(true)}>Edit specification <Icon name="arrow" size={13}/></button>
-                </section>
-                <section className="deliver-card">
-                  <div className="deliver-title"><Icon name="layers" size={17}/><strong>What you will receive</strong></div>
-                  {[["Master prompt", "One complete, agent-specific build instruction"], ["Visual blueprint", "Design tokens, layout and page structure"], ["Motion & 3D plan", "Interactions, scenes and performance rules"], ["Build sequence", "An ordered implementation workflow"], ["Acceptance tests", "A measurable definition of done"]].map(([a, b], i) => <div className="deliver-item" key={a}><span className="deliver-index">0{i + 1}</span><span><strong>{a}</strong><small>{b}</small></span></div>)}
-                </section>
-                <section className="quality-note"><div className="quality-mark"><Icon name="checkCircle" size={16}/></div><div><strong>Evidence before assumptions</strong><p>Visible design details are described as observations. Hidden states and interactions are labelled as assumptions, so your coding agent knows what it can trust.</p></div></section>
-              </aside>
-            </div>
-
-            {!result && <section className="examples-section"><div className="section-heading"><div><span className="step-number">03</span><div><h2>Not sure where to begin?</h2><p>Use a direction to get started. Make it your own.</p></div></div><span className="examples-label">STARTER DIRECTIONS</span></div><div className="example-cards">{EXAMPLES.map((ex, i) => <button key={ex.title} className="example-card" onClick={() => useExample(ex)}><span className={`example-visual visual-${i}`}><span className="visual-shape"/><span className="visual-mini-line"/><span className="visual-mini-line short"/></span><span className="example-card-tag">{ex.tag}</span><strong>{ex.title}</strong><span className="example-card-arrow"><Icon name="arrow" size={15}/></span></button>)}</div></section>}
-
-            {result && <section id="output-panel" className="output-panel">
-              <div className="output-header"><div><div className="eyebrow"><span className="eyebrow-line"/> GENERATED SPECIFICATION</div><h2>{result.title}</h2><p>{result.summary}</p></div><div className="output-actions"><span className={`engine-badge ${engine === "AI engine" ? "engine-live" : "engine-offline"}`}><span className="status-led"/>{engine}</span><button className="secondary-action" onClick={saveCurrent}><Icon name="book" size={15}/> Save</button><button className="secondary-action" onClick={downloadMarkdown}><Icon name="download" size={15}/> Export .md</button></div></div>
-              <div className="output-body">
-                <div className="output-tabs" role="tablist" aria-label="Prompt deliverables">{([ ["master", "Master prompt"], ["visual", "Visual blueprint"], ["motion", "Motion & 3D"], ["build", "Build sequence"], ["qa", "Acceptance tests"] ] as [OutputTab, string][]).map(([key, label]) => <button key={key} onClick={() => setActiveTab(key)} className={activeTab === key ? "output-tab current" : "output-tab"}>{label}</button>)}</div>
-                <div className="output-toolbar"><span><Icon name="file" size={14}/>{activeTab === "master" ? "READY-TO-PASTE PROMPT" : labelForTab(activeTab)}</span><button onClick={() => copyText(promptText)}><Icon name="copy" size={14}/> Copy this section</button></div>
-                <pre className="prompt-output">{promptText}</pre>
-                <div className="output-footer"><span><Icon name="checkCircle" size={14}/> Structured for {target}</span><button className="primary-copy" onClick={() => copyText(result.masterPrompt)}><Icon name="copy" size={15}/> Copy master prompt</button></div>
-              </div>
-              {result.assumptions.length > 0 && <div className="assumptions-strip"><strong>Assumptions to verify</strong>{result.assumptions.map((x, i) => <span key={i}>· {x}</span>)}</div>}
-              <div className="next-step-row"><div><strong>Ready to build?</strong><p>Paste the master prompt into {target}, attach the same reference images, and let the agent inspect the existing project before making changes.</p></div><button onClick={() => copyText(result.masterPrompt)}>Copy for {target} <Icon name="arrow" size={15}/></button></div>
-            </section>}
-          </div>
+    <MotionConfig reducedMotion="user">
+      <div className={`app-frame ${pageAccentTheme}`}>
+        {page === "home" ? (
+          <button
+            type="button"
+            className="home-theme-fab"
+            onClick={() =>
+              updateSettings({ theme: settings.theme === "dark" ? "light" : "dark" })
+            }
+            aria-label={settings.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={settings.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {settings.theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
         ) : (
-          <div className="page-content list-page">
-            <section className="list-intro"><div className="eyebrow"><span className="eyebrow-line"/> YOUR WORKSPACE</div><h1>{nav === "history" ? "Recent generations." : "Your prompt library."}</h1><p>{nav === "history" ? "Pick up where you left off. Your recent prompt packages are stored in this browser." : "Keep the build specifications you want to reuse."}</p></section>
-            {(nav === "history" ? history : library).length === 0 ? <div className="empty-list"><span><Icon name={nav === "history" ? "clock" : "book"} size={25}/></span><h2>{nav === "history" ? "Nothing here yet" : "Your library is empty"}</h2><p>{nav === "history" ? "Generate your first build prompt and it will appear here." : "Save a generated prompt to keep it close."}</p><button className="generate-button" onClick={startNew}>Create a prompt <Icon name="arrow" size={16}/></button></div> : <div className="saved-grid">{(nav === "history" ? history : library).map(entry => <article className="saved-card" key={entry.id}><div className="saved-card-top"><span className="saved-type">{entry.mode === "combined" ? "IDEA + IMAGE" : entry.mode.toUpperCase()}</span><button className="delete-entry" onClick={() => nav === "history" ? removeHistory(entry.id) : removeLibrary(entry.id)} aria-label="Delete entry"><Icon name="trash" size={15}/></button></div><h3>{entry.title}</h3><p>{entry.result.summary}</p><div className="saved-meta"><span>{entry.target}</span><span>{new Date(entry.createdAt).toLocaleDateString()}</span></div><button className="open-entry" onClick={() => loadEntry(entry)}>Open prompt <Icon name="arrow" size={14}/></button></article>)}</div>}
+          <header className="top-nav-bar">
+            <button
+              type="button"
+              className="brand-btn"
+              onClick={() => setPage("home")}
+              aria-label="KIMPTO Home"
+            >
+              <span className="brand-mark">K</span>
+              <span className="brand-word">KIMPTO</span>
+            </button>
+
+            <nav className="top-nav-links" aria-label="Workspace sections">
+              <button
+                type="button"
+                className="top-link"
+                onClick={() => setPage("home")}
+              >
+                Home
+              </button>
+              <button
+                type="button"
+                className={page === "studio" ? "top-link active" : "top-link"}
+                onClick={() => setPage("studio")}
+              >
+                Studio
+              </button>
+              <button
+                type="button"
+                className={page === "templates" ? "top-link active" : "top-link"}
+                onClick={() => setPage("templates")}
+              >
+                Templates
+              </button>
+              <button
+                type="button"
+                className={page === "history" ? "top-link active" : "top-link"}
+                onClick={() => setPage("history")}
+              >
+                <span>History</span>
+                <span className="top-count tabular-nums">{history.length}</span>
+              </button>
+              <button
+                type="button"
+                className={page === "library" ? "top-link active" : "top-link"}
+                onClick={() => setPage("library")}
+              >
+                <span>Saved</span>
+                <span className="top-count tabular-nums">{library.length}</span>
+              </button>
+              <button
+                type="button"
+                className={page === "settings" ? "top-link active" : "top-link"}
+                onClick={() => setPage("settings")}
+              >
+                Settings
+              </button>
+            </nav>
+
+            <div className="top-nav-actions">
+              <button
+                type="button"
+                className="theme-toggle-btn"
+                onClick={() =>
+                  updateSettings({ theme: settings.theme === "dark" ? "light" : "dark" })
+                }
+                aria-label={settings.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                title={settings.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              >
+                {settings.theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+                <span className="theme-toggle-label">
+                  {settings.theme === "dark" ? "Light" : "Dark"}
+                </span>
+              </button>
+
+              {page === "studio" ? (
+                <button
+                  type="button"
+                  className="btn-secondary top-action-btn"
+                  onClick={startNew}
+                  aria-label="New prompt"
+                  title="New prompt"
+                >
+                  <RotateCcw size={14} />
+                  <span className="top-action-label">New prompt</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-primary top-action-btn"
+                  onClick={() => setPage("studio")}
+                  aria-label="Open Studio"
+                  title="Open Studio"
+                >
+                  <span className="top-action-label">Open Studio</span>
+                  <ArrowRight size={14} />
+                </button>
+              )}
+            </div>
+          </header>
+        )}
+
+        {/* PAGE ROUTER */}
+        <div className="page-surface">
+          {page === "home" && <HomeView onEnterStudio={() => setPage("studio")} />}
+
+          {page === "studio" && (
+            <div className="studio-shell">
+              {/* LEFT INPUT SIDEBAR */}
+              <aside className={`studio-sidebar ${currentCfg.worldClass}`}>
+                <div className="sidebar-color-ribbon" aria-hidden="true" />
+                <div className="sidebar-scroll">
+                  {/* Universal Goal Switcher */}
+                  <div className="field-block">
+                    <div className="field-top">
+                      <label>Creative mode</label>
+                    </div>
+                    <div className="goal-grid" role="tablist" aria-label="Prompt category">
+                      {(["build", "study", "design", "write"] as GoalCategory[]).map((g) => (
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={goal === g}
+                          key={g}
+                          className={`goal-chip ${goal === g ? `active ${GOAL_CONFIG[g].worldClass}` : ""}`}
+                          onClick={() => selectGoal(g)}
+                        >
+                          {GOAL_CONFIG[g].shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Input Mode */}
+                  <div className="input-mode-bar" role="tablist" aria-label="Input mode">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mode === "idea"}
+                      className={mode === "idea" ? "mode-btn active" : "mode-btn"}
+                      onClick={() => setMode("idea")}
+                    >
+                      <Lightbulb size={14} />
+                      <span>Idea</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mode === "image"}
+                      className={mode === "image" ? "mode-btn active" : "mode-btn"}
+                      onClick={() => setMode("image")}
+                    >
+                      <ImageIcon size={14} />
+                      <span>Image</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mode === "combined"}
+                      className={mode === "combined" ? "mode-btn active" : "mode-btn"}
+                      onClick={() => setMode("combined")}
+                    >
+                      <Layers size={14} />
+                      <span>Idea + Image</span>
+                    </button>
+                  </div>
+
+                  {(mode === "idea" || mode === "combined") && (
+                    <div className="field-block">
+                      <div className="field-top">
+                        <label htmlFor="idea-input">Your brief</label>
+                        {idea && (
+                          <button type="button" className="text-clear-btn" onClick={() => setIdea("")}>
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <textarea
+                        ref={ideaRef}
+                        id="idea-input"
+                        className="brief-textarea"
+                        value={idea}
+                        onChange={(e) => {
+                          setIdea(e.target.value);
+                          if (error) setError("");
+                        }}
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !busy) {
+                            e.preventDefault();
+                            void runGeneration();
+                          }
+                        }}
+                        placeholder={currentCfg.placeholder}
+                        rows={6}
+                        maxLength={6000}
+                      />
+                      <div className="field-foot tabular-nums">
+                        <span>{idea.length.toLocaleString()} / 6,000 · Ctrl+Enter to run</span>
+                        {liveAnalysis && <span>{liveAnalysis.profile.label}</span>}
+                      </div>
+                      {isShortBrief && (
+                        <p className="inline-guidance-note">
+                          Short brief — smart domain defaults will auto-expand on compile.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {(mode === "image" || mode === "combined") && (
+                    <div className="field-block">
+                      <div className="field-top">
+                        <label>Visual reference</label>
+                        <span className="field-hint">Up to 2 · PNG/JPG/WEBP</span>
+                      </div>
+
+                      <div className="intent-select-row">
+                        <select
+                          aria-label="Reference intent"
+                          value={referenceIntent}
+                          onChange={(e) => setReferenceIntent(e.target.value)}
+                        >
+                          <option>Recreate this interface faithfully</option>
+                          <option>Use this as a visual style reference</option>
+                          <option>Use this image as a real website asset</option>
+                          <option>Use this as study notes / diagram</option>
+                          <option>Use this as a sketch or wireframe</option>
+                        </select>
+                      </div>
+
+                      <div
+                        className={`dropzone ${dragging ? "dragging" : ""} ${images.length ? "has-images" : ""}`}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setDragging(true);
+                        }}
+                        onDragLeave={() => setDragging(false)}
+                        onDrop={onDrop}
+                        onClick={() => images.length < 2 && fileRef.current?.click()}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") fileRef.current?.click();
+                        }}
+                      >
+                        {images.length === 0 ? (
+                          <div className="dropzone-empty">
+                            <Upload size={18} />
+                            <strong>Drop screenshot, notes, or sketch</strong>
+                            <span>Click to browse · Local pixel vision active</span>
+                          </div>
+                        ) : (
+                          <div className="thumb-stack" onClick={(e) => e.stopPropagation()}>
+                            {images.map((image) => (
+                              <div className="thumb-item" key={image.id}>
+                                <img src={image.preview} alt={`Preview of ${image.name}`} />
+                                <div className="thumb-info">
+                                  <strong>{image.name}</strong>
+                                  <span>
+                                    {image.analysis.polarity} · {image.analysis.contrastRatio}:1
+                                  </span>
+                                  <div className="mini-swatches">
+                                    {image.analysis.swatches.slice(0, 5).map((sw) => (
+                                      <span
+                                        key={sw.hex}
+                                        className="mini-swatch"
+                                        style={{ backgroundColor: sw.hex }}
+                                        title={`${sw.role}: ${sw.hex}`}
+                                      />
+                                    ))}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="thumb-remove"
+                                  onClick={() => setImages((prev) => prev.filter((x) => x.id !== image.id))}
+                                  aria-label={`Remove ${image.name}`}
+                                >
+                                  <X size={14} />
+                                </button>
+                              </div>
+                            ))}
+                            {images.length < 2 && (
+                              <button
+                                type="button"
+                                className="add-ref-btn"
+                                onClick={() => fileRef.current?.click()}
+                              >
+                                <Plus size={14} />
+                                <span>Add second reference</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <input
+                          ref={fileRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          multiple
+                          hidden
+                          onChange={onFileChange}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="controls-grid">
+                    <div className="control-field">
+                      <label htmlFor="target-select">{currentCfg.targetLabel}</label>
+                      <select
+                        id="target-select"
+                        value={target}
+                        onChange={(e) => setTarget(e.target.value as BuildTarget)}
+                      >
+                        {currentCfg.targets.map((x) => (
+                          <option key={x} value={x}>
+                            {x}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="control-field">
+                      <label htmlFor="framework-select">{currentCfg.stackLabel}</label>
+                      <select
+                        id="framework-select"
+                        value={framework}
+                        onChange={(e) => setFramework(e.target.value)}
+                      >
+                        {currentCfg.stacks.map((x) => (
+                          <option key={x} value={x}>
+                            {x}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {(goal === "build" || goal === "design") && (
+                    <div className="control-field">
+                      <label htmlFor="craft-preset-select">Aesthetic &amp; motion craft</label>
+                      <select
+                        id="craft-preset-select"
+                        value={craftPreset}
+                        onChange={(e) => setCraftPreset(e.target.value as CraftPreset)}
+                      >
+                        <option value="auto">Auto-match from brief &amp; image DNA</option>
+                        <option value="editorial">Awwwards Editorial &amp; Masked Motion</option>
+                        <option value="spatial-dark">Spatial Dark Studio &amp; 3D Stage</option>
+                        <option value="precision-saas">Precision SaaS &amp; Linear Craft</option>
+                        <option value="swiss-grid">Swiss Structural Grid &amp; Stark Ink</option>
+                        <option value="tactile-craft">Warm Tactile &amp; Commerce Craft</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Collapsible Direction & Engine Controls */}
+                  <button
+                    type="button"
+                    className="drawer-toggle"
+                    onClick={() => setShowAdvanced((v) => !v)}
+                    aria-expanded={showAdvanced}
+                  >
+                    <span>Direction &amp; engine options</span>
+                    {showAdvanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  </button>
+
+                  {showAdvanced && (
+                    <div className="advanced-drawer">
+                      {(goal === "build" || goal === "design") && (
+                        <>
+                          <div className="control-field">
+                            <label>Motion level</label>
+                            <div className="segmented-3">
+                              {["Subtle", "Balanced", "Cinematic"].map((x) => (
+                                <button
+                                  type="button"
+                                  key={x}
+                                  className={motionLevel === x ? "active" : ""}
+                                  onClick={() => setMotionLevel(x)}
+                                >
+                                  {x}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="switch-row">
+                            <span>Evaluate real 3D (Three.js / R3F)</span>
+                            <button
+                              type="button"
+                              className={`switch-btn ${threeD ? "on" : ""}`}
+                              onClick={() => setThreeD((v) => !v)}
+                              role="switch"
+                              aria-checked={threeD}
+                            >
+                              <span />
+                            </button>
+                          </div>
+
+                          {goal === "build" && (
+                            <div className="switch-row">
+                              <span>Responsive breakpoint spec</span>
+                              <button
+                                type="button"
+                                className={`switch-btn ${responsive ? "on" : ""}`}
+                                onClick={() => setResponsive((v) => !v)}
+                                role="switch"
+                                aria-checked={responsive}
+                              >
+                                <span />
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      <div className="control-field">
+                        <label htmlFor="depth-select">Depth &amp; rigor</label>
+                        <select id="depth-select" value={depth} onChange={(e) => setDepth(e.target.value)}>
+                          {currentCfg.depths.map((d) => (
+                            <option key={d}>{d}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="control-field">
+                        <label htmlFor="notes-input">Extra constraints</label>
+                        <textarea
+                          id="notes-input"
+                          className="notes-textarea"
+                          value={additionalNotes}
+                          onChange={(e) => setAdditionalNotes(e.target.value)}
+                          placeholder="Tone, exam syllabus rules, brand guidelines, deadlines..."
+                          rows={2}
+                        />
+                      </div>
+
+                      <div className="control-field">
+                        <label>Synthesis engine</label>
+                        <div className="segmented-2">
+                          <button
+                            type="button"
+                            className={settings.enginePreference === "local" ? "active" : ""}
+                            onClick={() => updateSettings({ enginePreference: "local" })}
+                          >
+                            Local compiler
+                          </button>
+                          <button
+                            type="button"
+                            className={settings.enginePreference === "gemini" ? "active" : ""}
+                            onClick={() => updateSettings({ enginePreference: "gemini" })}
+                            title={`Use ${settings.geminiModel} via server route`}
+                          >
+                            Gemini AI
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {error && (
+                    <div className="sidebar-error" role="alert">
+                      <span>{error}</span>
+                      {mode !== "image" && idea.trim().length < 2 && (
+                        <button
+                          type="button"
+                          className="error-recover-btn"
+                          onClick={() => {
+                            const idx = goal === "study" ? 1 : goal === "design" ? 2 : goal === "write" ? 3 : 0;
+                            loadSample(idx);
+                            setError("");
+                          }}
+                        >
+                          Fill starter brief
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sticky Footer Action */}
+                <div className="sidebar-footer">
+                  <div className="engine-caption">
+                    <Cpu size={13} />
+                    <span>
+                      {settings.enginePreference === "gemini" && serverConfigured
+                        ? `Hybrid: Pixel Vision + ${settings.geminiModel}`
+                        : "Local Vision + Prompt Compiler"}
+                    </span>
+                    <button
+                      type="button"
+                      className="engine-settings-link"
+                      onClick={() => setPage("settings")}
+                    >
+                      Configure
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="synthesize-btn"
+                    onClick={() => void runGeneration()}
+                    disabled={busy}
+                  >
+                    <span>{busy ? "Synthesizing..." : "Generate Master Prompt"}</span>
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+              </aside>
+
+              {/* RIGHT MAIN WORKSPACE */}
+              <main className="studio-canvas">
+                <OutputWorkbench
+                  busy={busy}
+                  activeStageIndex={stageIndex}
+                  stages={pipelineStages}
+                  result={result}
+                  goal={goal}
+                  engineLabel={engineLabel}
+                  target={target}
+                  framework={framework}
+                  defaultExportFormat={settings.defaultExportFormat}
+                  freeAiTool={settings.freeAiTool}
+                  ideaPreview={idea}
+                  liveDomainHint={liveAnalysis ? liveAnalysis.profile.label : null}
+                  liveFeatures={liveAnalysis ? liveAnalysis.features : []}
+                  visualReports={visualReports}
+                  onLoadSample={loadSample}
+                  onRefine={handleRefine}
+                  onCopy={copyText}
+                  onSave={saveCurrent}
+                  onDownloadMarkdown={downloadMarkdown}
+                />
+              </main>
+            </div>
+          )}
+
+          {page === "templates" && <TemplatesView onUseTemplate={applyTemplate} />}
+
+          {(page === "history" || page === "library") && (
+            <div className={`section-page ${page === "history" ? "section-history" : "section-library"}`}>
+              <header className="section-banner banner-purple">
+                <div className="section-banner-copy">
+                  <span className="section-kicker">
+                    {page === "history" ? "History · Prompt Log" : "Saved Vault · Pinned Prompts"}
+                  </span>
+                  <h1>{page === "history" ? "Recent Compilations" : "Saved Prompt Vault"}</h1>
+                  <p>
+                    {page === "history"
+                      ? "Previously generated master prompts stored locally in your browser."
+                      : "Reusable master prompts pinned for instant copying or remixing."}
+                  </p>
+                </div>
+
+                <div className="templates-toolbar">
+                  <div className="templates-search">
+                    <Search size={15} />
+                    <input
+                      type="search"
+                      value={archiveQuery}
+                      onChange={(e) => setArchiveQuery(e.target.value)}
+                      placeholder={`Filter ${page === "history" ? "history" : "saved prompts"}...`}
+                      aria-label="Filter entries"
+                    />
+                  </div>
+                  <button type="button" className="btn-primary" onClick={() => setPage("studio")}>
+                    <span>Open Studio</span>
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+              </header>
+
+              {filteredArchiveEntries.length === 0 ? (
+                <div className="library-empty">
+                  <p>
+                    {archiveQuery.trim()
+                      ? `No entries match "${archiveQuery}".`
+                      : page === "history"
+                      ? "No generated prompts in history yet."
+                      : "Your saved prompt vault is empty."}
+                  </p>
+                  <button type="button" className="btn-secondary" onClick={() => setPage("studio")}>
+                    Open studio workbench
+                  </button>
+                </div>
+              ) : (
+                <div className="library-grid">
+                  {filteredArchiveEntries.map((entry) => {
+                    const g = entry.goal || entry.result.goal || "build";
+                    return (
+                      <article
+                        key={entry.id}
+                        className={`library-item ${GOAL_CONFIG[g].worldClass}`}
+                      >
+                        <div className="library-item-top">
+                          <span className="library-meta-text">
+                            {GOAL_CONFIG[g].shortLabel} · {entry.target} ·{" "}
+                            {new Date(entry.createdAt).toLocaleDateString()}
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() =>
+                              page === "history"
+                                ? setHistory((prev) => prev.filter((x) => x.id !== entry.id))
+                                : setLibrary((prev) => prev.filter((x) => x.id !== entry.id))
+                            }
+                            aria-label="Delete entry"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                        <h3>{entry.title}</h3>
+                        <p>{entry.result.summary}</p>
+                        <div className="library-card-actions">
+                          <button
+                            type="button"
+                            className="library-open-btn"
+                            onClick={() => loadEntry(entry)}
+                          >
+                            <span>Load into Studio</span>
+                            <ArrowRight size={14} />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {page === "settings" && (
+            <SettingsView
+              settings={settings}
+              serverConfigured={serverConfigured}
+              historyCount={history.length}
+              savedCount={library.length}
+              onUpdate={updateSettings}
+              onResetDefaults={() => {
+                updateSettings(DEFAULT_SETTINGS);
+                setNotice("Reset settings to defaults.");
+              }}
+              onExportWorkspace={exportWorkspaceBackup}
+              onClearHistory={() => {
+                setHistory([]);
+                setNotice("Cleared local compilation history.");
+              }}
+              onApplyFreeToolTarget={applyFreeToolTarget}
+            />
+          )}
+        </div>
+
+        {notice && (
+          <div className="studio-toast" role="status" aria-live="polite">
+            <span>{notice}</span>
+            <button type="button" onClick={() => setNotice("")} aria-label="Dismiss notification">
+              <X size={14} />
+            </button>
           </div>
         )}
-        <footer className="page-foot"><span>© 2026 KIMPTO Studio</span><span>Built for ideas that deserve better than a generic template.</span><button onClick={() => setShowSettings(true)}>Engine settings</button></footer>
-      </main>
-
-      {showSettings && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setShowSettings(false); }}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="modal-head"><div><span className="eyebrow"><span className="eyebrow-line"/> CONNECTION</span><h2 id="settings-title">AI engine settings</h2><p>Connect Gemini for real screenshot and design analysis.</p></div><button className="modal-close" onClick={() => setShowSettings(false)} aria-label="Close settings"><Icon name="close" size={17}/></button></div><div className="settings-status"><span className={connected ? "status-led online" : "status-led"}/><div><strong>{connected ? "Gemini connection available" : "No AI key connected"}</strong><small>{serverConfigured ? "A server-side key is configured for this deployment." : "Add a server key in Vercel or enter a temporary key below."}</small></div></div><label className="setting-label" htmlFor="gemini-key">GEMINI API KEY</label><input id="gemini-key" className="setting-input" type="password" autoComplete="off" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="Paste your Gemini API key"/><p className="setting-help">Get a key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio <Icon name="external" size={11}/></a>. A key entered here is kept in memory only, not localStorage. It is sent to this app's server route over HTTPS, then used for the Gemini request.</p><label className="setting-label" htmlFor="gemini-model">MODEL ID</label><input id="gemini-model" className="setting-input" value={model} onChange={e => setModel(e.target.value)} placeholder="gemini-3.8-flash"/><p className="setting-help">The default model can be changed here for this session, or through the <code>GEMINI_MODEL</code> deployment variable.</p><div className="modal-actions"><button className="secondary-action" onClick={() => { setApiKey(""); setNotice("Session API key cleared."); }}>Clear session key</button><button className="generate-button" onClick={() => setShowSettings(false)}>Done <Icon name="check" size={15}/></button></div><div className="key-security"><Icon name="checkCircle" size={14}/> Never commit API keys to GitHub or add them to a NEXT_PUBLIC_ variable.</div></section></div>}
-      {notice && <div className="toast"><Icon name="checkCircle" size={15}/>{notice}<button onClick={() => setNotice("")}><Icon name="close" size={13}/></button></div>}
-    </div>
+      </div>
+    </MotionConfig>
   );
-}
-
-function labelForTab(tab: OutputTab) {
-  return ({ master: "MASTER PROMPT", visual: "VISUAL BLUEPRINT", motion: "MOTION & 3D PLAN", build: "BUILD SEQUENCE", qa: "ACCEPTANCE TESTS" } as const)[tab];
 }

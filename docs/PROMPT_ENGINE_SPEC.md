@@ -1,116 +1,86 @@
-# KIMPTO prompt-engine specification
+# KIMPTO Prompt-Engine Specification (v3.0)
 
-## Core invariant
+## 1. Core Invariant
 
-The product must distinguish:
+Every compiled prompt package must distinguish:
+1. **Observed evidence** — directly measured from uploaded visual references (`lib/image-analyzer.ts`) or multimodal vision.
+2. **User requirements** — explicitly written in the user's brief, stack selector, or extra constraints.
+3. **Recommendations** — domain-matched typography, tokens, interactions, and file structures suggested by KIMPTO.
+4. **Assumptions** — hidden states, API contracts, or interactions that cannot be inferred from a static brief or screenshot.
 
-1. **Observed evidence** — directly visible in an uploaded reference.
-2. **User requirements** — explicitly written by the user.
-3. **Recommendations** — reasonable implementation choices suggested by the model.
-4. **Assumptions** — hidden states or technical details that cannot be known from the available evidence.
+Never present an unverified assumption as observed visual evidence, and never leak raw imperative brief leads (`"Build an immersive..."`) into generated brand headlines or product titles.
 
-Never present an assumption as if it were observed.
+---
 
-## Input contract
+## 2. Input Contract (`EngineInput`)
 
 ```ts
-type PromptInput = {
+type EngineInput = {
+  goal?: "build" | "study" | "design" | "write";
   mode: "idea" | "image" | "combined";
   idea: string;
-  references: Array<{
-    fileName: string;
-    mimeType: "image/png" | "image/jpeg" | "image/webp";
-    base64: string;
-    intent:
-      | "recreate-interface"
-      | "style-reference"
-      | "real-asset"
-      | "sketch-wireframe";
-  }>;
-  targetAgent: string;
-  framework: string;
-  motionLevel: "subtle" | "balanced" | "cinematic";
-  allow3D: boolean;
-  responsive: boolean;
-  implementationDepth: string;
-  additionalRequirements: string;
+  target: BuildTarget;          // 20 targets (Claude Code, Cursor, Codex, Lovable, Bolt, v0, Ollama, etc.)
+  framework: string;            // Stack, Study method, Design deliverable, or Writing format
+  motion: string;               // "Subtle" | "Balanced" | "Cinematic"
+  threeD: boolean;              // Evaluate real-time WebGL / Three.js / R3F
+  responsive: boolean;          // Specify 1440px / 768px / 390px layout rules
+  depth: string;                // Rigor depth
+  additionalNotes: string;
+  imageNames: string[];
+  referenceIntent: string;
+  craftPreset?: "auto" | "editorial" | "spatial-dark" | "precision-saas" | "swiss-grid" | "tactile-craft";
+  visualReports?: VisualAnalysisReport[]; // Pre-measured pixel swatches, contrast, region edge density
 };
 ```
 
-## Output contract
+---
 
-- `title`: concise project title.
-- `summary`: one-paragraph project summary.
-- `visualRead[]`: concrete reference observations and design direction.
-- `designTokens[]`: token, value and rationale.
-- `pageArchitecture[]`: section, purpose, layout and key details.
-- `interactionMap[]`: trigger, behaviour and implementation.
-- `motionPlan[]`: trigger, state, timing recommendation, easing, sequence and accessibility.
-- `threeDPlan[]`: scene approach, technology, assets, performance and fallback.
-- `assetPlan[]`: asset, role and sourcing/creation direction.
-- `buildSequence[]`: ordered agent tasks.
-- `acceptanceCriteria[]`: testable completion requirements.
-- `assumptions[]`: unknowns and recommended validations.
-- `masterPrompt`: complete, copy-ready implementation instruction for the selected agent.
+## 3. Output Contract (`PromptPackage`)
 
-## Agent-adapter requirements
+- `title`: Normalized subject title (imperative verbs stripped).
+- `summary`: Concise 1-sentence specification summary.
+- `goal`: Active category (`build`, `study`, `design`, `write`).
+- `domain`: Detected domain profile label (`14` specialized profiles).
+- `visualRead[]`: Observed pixel measurements or art-direction notes.
+- `designTokens[]`: Token name, concrete hex/value, and rationale.
+- `pageArchitecture[]`: Ordered sections/phases (`section`, `purpose`, `layout`, `keyDetails`).
+- `interactionMap[]`: Triggers, expected behaviors, and implementation strategies.
+- `motionPlan[]`: Timing curves, staggers, scroll rules, and `prefers-reduced-motion` fallbacks.
+- `threeDPlan[]`: Geometry, camera damping, lighting rig, and static poster fallback (only when 3D is justified).
+- `assetPlan[]`: Media slots, roles, and sourcing/SVG asset guidance.
+- `fileTree[]`: Framework-specific folder & module boundaries.
+- `buildSequence[]`: Ordered execution tasks for the chosen target AI.
+- `acceptanceCriteria[]`: Measurable QA verification checklist.
+- `assumptions[]`: Open questions and hidden states to confirm.
+- `briefNotice?`: Inline explanation emitted when a short brief (`<= 5` words) is auto-expanded.
+- `masterPrompt`: Single self-contained, copy-ready Markdown master specification.
 
-- **Claude Code / Codex:** repository inspection, plan, direct edits, terminal checks, actual browser inspection and final report.
-- **Cursor / Windsurf:** scoped agent-mode task, preserve existing project conventions, preview and iterate.
-- **Lovable / Bolt:** explicit product scope, page hierarchy, UI states, responsive behaviour and build sequence.
-- **v0:** high-fidelity component-first React/Next UI, design system, accessibility and integration boundaries.
-- **Replit Agent:** dependencies, environment, start command, modules, end-to-end functionality and test procedure.
-- **Google AI Studio:** Build-mode implementation brief, supported runtime assumptions, component plan and validation loop.
-- **Universal:** framework-neutral, explicit, testable instructions.
+---
 
-## Image interpretation rules
+## 4. Export Serializations (`formatPromptExport`)
 
-- Identify viewport and crop. Do not infer content beyond the shown area.
-- Read major regions from top to bottom and left to right.
-- Describe relative size and position when exact pixel measurements are unavailable.
-- Report visible text only when legible; otherwise mark it unreadable and propose replacement copy.
-- Infer a font category if exact font identification is uncertain.
-- Estimate colour families rather than pretending to know exact hex values from a compressed screenshot.
-- Infer interaction only from clear visual cues; otherwise label it as a recommendation.
-- When the image is a brand/product asset, preserve it as content rather than treating it as a complete page to recreate.
-- For multiple images, identify the viewport and shared design rules for each reference.
+| Format Key | Label | Output Structure |
+| --- | --- | --- |
+| `master` | `Master` | Complete unified Markdown prompt (`masterPrompt`). |
+| `xml` | `XML` | `<master_prompt target="..." domain="...">` structured XML wrapper. |
+| `design-md` | `DESIGN.md` | Markdown token table followed by full architectural prompt context. |
+| `agents-md` | `AGENTS.md` | Target-scoped agent rules header followed by full prompt specification. |
 
-## Technical decision rules
+---
 
-- Use CSS transitions for simple hover and state changes.
-- Use Motion for component transitions and gestures when React UI behaviour benefits from it.
-- Use GSAP/ScrollTrigger for timeline-heavy scroll choreography.
-- Use Rive or Lottie for authored vector motion and stateful illustrations.
-- Use Three.js / React Three Fiber / Drei for real-time scenes, camera control, lighting, materials and interactive geometry.
-- Use Spline when the scene is authored visually and can be embedded appropriately.
-- Do not introduce WebGL for a static image, simple hover effect or ordinary card.
-- For all 3D outputs, specify a static fallback and reduced-motion path.
+## 5. Image Interpretation & Pixel Vision Rules
 
-## Master prompt structure
+- Compress uploads client-side to WebP (`<= 1280px` max edge, max `2` images).
+- Run `analyzeImageCanvas()` locally to capture canvas/surface/ink/accent swatches, WCAG contrast ratio, viewport aspect class, polarity, and 4 vertical spatial bands before compiling.
+- When **Reference Intent** is *"Use this image as a real website asset"*, treat the upload as focal media inside the layout rather than an entire UI screenshot to clone.
+- Never fabricate hidden navigation routes or unverified external stock image URLs.
 
-1. Role and responsibility.
-2. Product objective and intended audience.
-3. Reference intent and evidence summary.
-4. Visual system: hierarchy, layout, typography, colours, spacing, surface and imagery.
-5. Page/route architecture.
-6. Component and content requirements.
-7. Interaction and state requirements.
-8. Motion and 3D implementation details.
-9. Asset and dependency requirements.
-10. Responsive behaviour.
-11. Accessibility and performance.
-12. Ordered implementation stages.
-13. Validation and visual iteration loop.
-14. Testable definition of done.
-15. Assumptions and missing inputs.
+---
 
-## Anti-patterns to prevent
+## 6. Anti-Patterns Prevented
 
-- “Make it modern, beautiful and premium” without specifying what that means.
-- Using the screenshot itself as the finished website.
-- Inventing hidden pages, transitions or text and calling them visible evidence.
-- Adding Three.js or GSAP when simple CSS is the correct solution.
-- Specifying 3D without a model/geometry, camera, lighting, material, interaction, loading or fallback plan.
-- Rewriting the whole repository when a scoped change is required.
-- Claiming the page is complete without running it and inspecting the result.
-- Treating a successful build as proof of visual fidelity.
+- **Imperative Leakage**: Never embed `"Build an immersive..."` inside generated Hero H1 copy.
+- **Redundant Sections**: Deduplicate repeated 3D rig lines and repeated hex blocks across sections.
+- **Self-Contradictory Bans**: Suppress anti-slop rules (such as avoiding purple or badges) whenever the user brief or visual evidence explicitly requests them.
+- **Unjustified 3D**: Never recommend WebGL/Three.js for standard editorial/study tasks where CSS transitions or Motion suffice.
+- **Dead States**: Every build prompt explicitly specifies Loading, Empty, Error, and Keyboard navigation coverage.
