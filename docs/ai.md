@@ -17,48 +17,34 @@ KIMPTO is built around a **dual-engine, privacy-conscious prompt synthesis archi
 
 ---
 
-## 2. Engine 1 — Offline Local Prompt Compiler (`lib/prompt-engine.ts`)
+## 2. Engine 1 — Modular Offline Prompt Compiler (`lib/prompt-engine.ts`, `lib/prompt-domain.ts`, `lib/visual-prompt-compiler.ts`)
 
-The local compiler (`buildLocalPromptPackage`) transforms short ideas, rich briefs, and extracted image telemetry into full, agent-ready Master Prompts without external LLM calls.
+The local compiler (`buildLocalPromptPackage`) combines dynamic domain synthesis, Prompt Pattern Library structures (Persona, Cognitive Verifier, Chain-of-Thought, Flipped Interaction, Template, Self-Critique), XML agent delimiters, and Fooocus/MagicPrompt visual compilation without requiring external LLM calls.
 
 ### 2.1 Four Creative Goal Pipelines
-KIMPTO adapts its entire output structure, deliverables, and prompt sections based on the active `GoalCategory`:
+KIMPTO adapts its entire architecture, deliverables, and target syntax based on the active `GoalCategory`:
 
 1. **`build` (`Build & Code`)**
-   - Outputs an engineering-ready specification with domain starter copy, TypeScript `interface` data contracts, copy-paste `:root` CSS variables, 3-breakpoint responsive layout architecture (`1440px / 768px / 390px`), motion choreography physics, optional React Three Fiber / Three.js spatial rig instructions, ordered file tree, build sequence, and QA acceptance checks.
+   - Automatically distinguishes **Frontend / Full-Stack UI** briefs from **Non-UI CLI / Backend** stacks (`Python CLI / FastAPI`, workers, terminal pipelines).
+   - UI builds output bespoke starter copy, typed `interface` + seed records, `:root` CSS variables, 3-breakpoint responsive contracts (`1440px / 768px / 390px`), motion physics, optional Three.js/R3F rigs, ordered file trees, and Loading/Empty/Error state coverage.
+   - Coding-agent targets (`Claude Code`, `Cursor`, `Windsurf`, `OpenAI Codex`, `Claude`) use strict `<role>`, `<objective>`, `<cognitive_execution_plan>`, `<starter_copy_and_schema>`, `<visual_system_and_tokens>`, `<architecture_and_interactions>`, `<constraints>`, and `<verification_protocol>` XML blocks; local open-weight models (`Ollama`) receive numbered, low-ambiguity deterministic instructions.
 2. **`study` (`Study & Revise`)**
-   - Synthesizes a cognitive tutoring prompt featuring a 60-second calibration probe, first-principles intuition hook + ASCII causal diagram, a `[Common Vague Answer vs Full-Marks Precision]` mark-scheme contrast table, worked application walkthrough, and a **hard-stop answer-gated active recall quiz**.
-3. **`design` (`Design & Visual`)**
-   - Produces an art-direction brief containing `:root` design tokens, lighting/material rules, and **three aspect-specific visual generation prompts** (`16:9` Hero Banner, `4:3` Close-up Material/UI Frame, `3:4` Editorial Detail) with lens, Kelvin lighting, materiality, and `--no` exclusion tags.
+   - Synthesizes an adaptive Cognitive Tutor prompt with a 60-second Flipped calibration probe, everyday analogy + ASCII causal diagram, `[Common Vague Phrasing | Why Marks Drop | Top-Band Precision]` contrast table, worked step-by-step walkthrough, and an **answer-gated 5-question quiz with a strict HARD STOP** prior to Turn-2 diagnostic grading.
+3. **`design` (`Design & Visual` — `lib/visual-prompt-compiler.ts`)**
+   - Classifies the subject across 8 visual mediums (`cyberpunk-sci-fi`, `studio-product`, `architectural-space`, `editorial-portrait`, `botanical-culinary`, `stylised-illustration`, `ui-interface-concept`, `cinematic-photo`).
+   - Synthesizes **4 multi-engine prompts** (`16:9 Hero`, `4:3 Macro Materiality`, `3:4 Environmental`, `16:9 Dramatic Alternate`) with separated **Fooocus / SDXL Positive & Negative prompts**, **Midjourney v6.1 `--ar --style raw --stylize --no` parameters**, recommended **Fooocus Style Stack + Sampler/CFG**, `:root` CSS tokens, and ControlNet (`ImagePrompt` / `CPDS` / `PyraCanny`) guidance when reference images are attached.
 4. **`write` (`Write & Plan`)**
-   - Compiles an editorial or strategic prompt covering target reader tension, assertion-first narrative arc, `[INSERT VERIFIED METRIC]` proof placeholders, and an explicit ban list against generic AI phrasing clichés.
+   - Compiles an editorial or executive strategy meta-prompt using Cognitive Verifier missing-metric checks (`[INSERT VERIFIED METRIC]`), reader stakes, assertion-first section/slide titles, explicit banned cliché lists, and a Self-Critique polish pass.
 
-### 2.2 Brief Normalization & Short-Brief Expansion
-To prevent raw imperative phrasing from leaking into UI copy or leaving sparse prompts half-empty:
-- **`stripImperativeLead()`**: Strips leading verbs such as `"Build an immersive..."`, `"Create a..."`, `"Make a..."`, or `"Design..."` before generating project titles, taglines, and Hero H1 copy.
-- **`expandShortObjective()`**: When a brief has `<= 5` words (for example, `"fitness app"` or `"cell biology"`), KIMPTO automatically infers domain modules, target audience context, and starter deliverables, returning a transparent `briefNotice` in the UI so the user knows what defaults were applied.
+### 2.2 Brief Normalization, Dynamic Domain Synthesis & Expansion
+- **`stripImperativeLead()`**: Strips leading verbs (`"Build an immersive..."`, `"Create a..."`) and cleans parenthetical clauses before forming titles and hero copy.
+- **`synthesizeCustomProfile()`**: When a brief falls outside preset verticals, dynamically builds a bespoke TypeScript domain entity (`interface` + seed item), nav links, headline, and ordered modules directly from the prompt's extracted nouns instead of falling back to generic portfolio templates.
+- **`expandShortObjective()`**: Expands sparse `<= 5` word prompts automatically while reporting applied assumptions transparently via `briefNotice`.
 
-### 2.3 Domain Profiles & Craft Presets
-- **14 Domain Profiles**: `spatial-launch`, `creative-portfolio`, `ai-saas`, `ecommerce`, `fintech`, `editorial-mag`, `developer-tool`, `health-wellness`, `education-study`, `travel-hospitality`, `audio-media`, `real-estate`, `mobile-app`, and `general`. Each profile defines light/dark palettes, typography stacks, starter nav/H1/CTA copy, typed `interface` schemas, and bespoke page sections.
-- **6 Craft Style Presets (`CRAFT_STYLE_SPECS`)**:
-  - `auto` (matched dynamically from brief + pixel polarity)
-  - `editorial` (masked headline reveals, fluid whitespace, hairline rules)
-  - `spatial-dark` (obsidian stage, directional spotlight glow, PBR/R3F hardware focus)
-  - `precision-saas` (high-legibility workspaces, crisp 1px borders, zero clutter)
-  - `swiss-grid` (stark ink polarity, rigid modular grids)
-  - `tactile-craft` (warm paper surfaces, organic corner geometry, commerce clarity)
-
-### 2.4 Context-Aligned Anti-Slop Rules
-`buildContextAlignedBans()` inspects the user's brief and visual references before emitting negative constraints—ensuring KIMPTO never contradicts explicit user choices (for example, suppressing generic `"avoid purple"` bans when the user explicitly requests a lavender/plum theme or neon aesthetic).
-
-### 2.5 Target Agent Adapters & Export Serializers
-- **20 Target Adapters**: Tailors workflow instructions for **Claude Code**, **Cursor**, **Lovable**, **Bolt**, **v0**, **Replit Agent**, **Windsurf**, **OpenAI Codex**, **Google AI Studio**, **ChatGPT**, **Claude**, **Gemini**, **DeepSeek**, **Perplexity**, **HuggingChat**, **Ollama (Local Free)**, **Midjourney / Image AI**, **Figma / Design AI**, **Claude / Gemini**, and **Universal**.
-- **4 Export Formats (`formatPromptExport`)**:
-  - `master`: Clean Markdown specification (`COMPLETE MASTER PROMPT`).
-  - `xml`: Structured `<master_prompt>` XML wrapper ideal for Claude and strict prompt parsers.
-  - `design-md`: Token table + system context ready to commit as `DESIGN.md`.
-  - `agents-md`: Target-scoped instruction file ready to commit as `AGENTS.md`.
-- **Interactive Refinements (`refinePromptPackage`)**: One-click passes (`tokens-css`, `scroll-choreography`, `dataset`, `motion`, `anti-slop`, `accessibility`, `edge-states`, plus study refinements `active-recall`, `exam-traps`, `analogies`, `simpler`, and custom constraints) deduplicate cleanly against already-applied headings.
+### 2.3 Target Adapters, Export Formats & Refinements
+- **20 Target Adapters**: Routes syntax between XML coding agents (`Claude Code`, `Cursor`, `Codex`), single-shot UI builders (`v0`, `Lovable`, `Bolt`), open-weight local runners (`Ollama`), image generators (`Midjourney / Image AI`), and general reasoning models.
+- **4 Export Formats (`formatPromptExport`)**: `master` (Markdown), `xml` (`<kimpto_prompt_specification>` structured XML with escaped metadata/tokens/architecture + CDATA body), `design-md` (`DESIGN.md`), and `agents-md` (`AGENTS.md`).
+- **Goal-Specific Refinements (`refinePromptPackage`)**: Tailored one-click passes for Build (`tokens-css`, `scroll-choreography`, `dataset`, `prompt-patterns`, `few-shot`, `anti-slop`, `accessibility`, `edge-states`), Design (`negative-camera`, `tokens-css`, `anti-slop`, `prompt-patterns`), Write (`prompt-patterns`, `simpler`, `analogies`), and Study (`active-recall`, `exam-traps`, `analogies`, `simpler`), plus custom directives.
 
 ---
 

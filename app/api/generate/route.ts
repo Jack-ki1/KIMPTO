@@ -38,11 +38,15 @@ const SUPPORTED_PRESETS = new Set<CraftPreset>([
 
 const ALLOWED_MODELS = new Set<string>([
   "gemini-4-hydrogen",
+  "gemini-3.1-flash-lite",
+  "gemini-4-neon",
+  "gemini-4-carbon",
+  "gemini-4-argon",
   "gemini-2.5-flash",
   "gemini-2.5-pro",
   "gemini-3.8-flash",
   "gemini-3.5-flash",
-  ...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL.trim()] : []),
+  ...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL.trim().replace(/^models\//, "")] : []),
 ]);
 
 const SUPPORTED_TARGETS = new Set<BuildTarget>([
@@ -233,8 +237,8 @@ export async function POST(request: NextRequest) {
   const additionalNotes = text(body.additionalNotes, 3000);
   const referenceIntent = text(body.referenceIntent, 120) || "Recreate this interface faithfully";
   const craftPreset = (text(body.craftPreset, 40) || "auto") as CraftPreset;
-  const requestedModel = text(body.model, 120);
-  const fallbackModel = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
+  const requestedModel = text(body.model, 120).replace(/^models\//, "");
+  const fallbackModel = (process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen").replace(/^models\//, "");
   const model = requestedModel || fallbackModel;
 
   if (!SUPPORTED_PRESETS.has(craftPreset)) {
@@ -338,21 +342,35 @@ export async function POST(request: NextRequest) {
       apiKey: key,
       httpOptions: {
         headers: {
-          "User-Agent": "kimpto-studio-vercel",
+          "User-Agent": "aistudio-build",
         },
       },
     });
 
-    const response = await ai.models.generateContent({
-      model,
-      contents: { parts },
-      config: {
-        systemInstruction,
-        responseMimeType: "application/json",
-      },
-    });
+    const maxAttempts = 2;
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | undefined;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        response = await ai.models.generateContent({
+          model,
+          contents: sanitizedImages.length > 0 ? { parts } : instruction,
+          config: {
+            systemInstruction,
+            responseMimeType: "application/json",
+          },
+        });
+        break;
+      } catch (err) {
+        const status = err && typeof err === "object" ? (err as { status?: number }).status : undefined;
+        const isTransient = status === 500 || status === 503 || status === 504;
+        if (!isTransient || attempt === maxAttempts - 1) {
+          throw err;
+        }
+        await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+      }
+    }
 
-    const raw = (response.text ?? "").trim();
+    const raw = (response?.text ?? "").trim();
     if (!raw) {
       return badRequest("The AI model did not return prompt content. Try again or switch to the Local Compiler.", 502);
     }
@@ -371,9 +389,51 @@ export async function POST(request: NextRequest) {
       }
     );
   } catch (error) {
-    console.error("[KIMPTO /api/generate] Upstream generation failed:", error instanceof Error ? error.name : "UnknownError");
+    const errObj = error && typeof error === "object" ? (error as { status?: number; message?: string }) : {};
+    const upstreamStatus = typeof errObj.status === "number" ? errObj.status : 502;
+    const rawMsg = typeof errObj.message === "string" ? errObj.message : "";
+
+    let detail = "";
+    try {
+      const parsed = JSON.parse(rawMsg) as { error?: { message?: string; status?: string } };
+      detail = parsed?.error?.message || "";
+    } catch {
+      detail = rawMsg;
+    }
+    const safeDetail = detail.replace(/AIza[0-9A-Za-z_-]{10,}/g, "[redacted]").slice(0, 220);
+
+    if (
+      upstreamStatus === 403 ||
+      rawMsg.includes("PERMISSION_DENIED") ||
+      rawMsg.includes("API_KEY_INVALID") ||
+      rawMsg.includes("API key not valid")
+    ) {
+      return badRequest(
+        "Gemini API key is invalid or unauthorized. Please check or select a valid API key in Settings > Secrets, or switch to KIMPTO's Local Compiler.",
+        403
+      );
+    }
+    if (upstreamStatus === 429 || rawMsg.includes("RESOURCE_EXHAUSTED")) {
+      return badRequest(
+        "Gemini API rate limit or quota was reached. Wait a moment, verify your billing/quota in Settings > Secrets, or switch to KIMPTO's Local Compiler.",
+        429
+      );
+    }
+    if (upstreamStatus === 404 || rawMsg.includes("NOT_FOUND")) {
+      return badRequest(
+        `Requested Gemini model (${model}) is unavailable (${safeDetail || "select Gemini 4 Hydrogen in Settings"}).`,
+        404
+      );
+    }
+    if (upstreamStatus === 400) {
+      return badRequest(
+        `Gemini rejected the request${safeDetail ? `: ${safeDetail}` : ". Try simplifying the prompt or switching to the Local Compiler."}`,
+        400
+      );
+    }
+
     return badRequest(
-      "AI generation failed or timed out. Retry or switch to KIMPTO's Local Compiler.",
+      `AI generation failed or timed out${safeDetail ? ` (${safeDetail})` : ""}. Retry or switch to KIMPTO's Local Compiler.`,
       502
     );
   }

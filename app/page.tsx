@@ -630,7 +630,11 @@ export default function Home() {
           visualReports: currentReports,
         });
         nextEngine = "Local compiler";
-        setNotice("Compiled complete Master Prompt locally.");
+        setNotice(
+          settings.enginePreference === "gemini" && !serverConfigured
+            ? "No server Gemini key detected in Settings > Secrets — compiled locally."
+            : "Compiled complete Master Prompt locally."
+        );
       } else {
         const timer = setInterval(() => {
           setStageIndex((prev) => (prev < 3 ? prev + 1 : prev));
@@ -673,8 +677,9 @@ export default function Home() {
           }
           setNotice(`Compiled with ${data.model || settings.geminiModel}.`);
         } catch (apiError) {
+          const apiMsg = apiError instanceof Error ? apiError.message : "Gemini AI request failed.";
           if (!settings.autoFallback) {
-            throw apiError;
+            throw new Error(apiMsg);
           }
           await runStageProgression(90);
           nextResult = buildLocalPromptPackage({
@@ -694,7 +699,8 @@ export default function Home() {
             visualReports: currentReports,
           });
           nextEngine = "Local compiler";
-          setNotice("Server AI unavailable — compiled complete Master Prompt locally.");
+          setError(`${apiMsg} Fallback output was compiled locally below.`);
+          setNotice("Gemini AI error — compiled fallback locally.");
         } finally {
           clearInterval(timer);
         }

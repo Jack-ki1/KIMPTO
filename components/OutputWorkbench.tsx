@@ -65,10 +65,24 @@ const BUILD_REFINEMENTS: Array<{ action: RefinementAction; label: string; headin
   { action: "tokens-css", label: "+ CSS tokens & grain", heading: "## Refinement: Surface Grain, Lighting & Token Precision" },
   { action: "scroll-choreography", label: "+ Scroll choreography", heading: "## Refinement: Scroll Choreography & Pinning" },
   { action: "dataset", label: "+ Full seed dataset", heading: "## Refinement: Realistic Seed Dataset Requirement" },
-  { action: "motion", label: "+ Motion physics", heading: "## Refinement: Motion Precision" },
+  { action: "prompt-patterns", label: "+ Verifier + Self-critique", heading: "## Refinement: Prompt Pattern Stack (Cognitive Verifier + Self-Critique)" },
+  { action: "few-shot", label: "+ Few-shot schema lock", heading: "## Refinement: Few-Shot & Schema Precision" },
   { action: "anti-slop", label: "+ Anti-slop audit", heading: "## Refinement: Anti-Slop Aesthetic Audit" },
   { action: "accessibility", label: "+ Accessibility", heading: "## Refinement: Accessibility & Keyboard Rigor" },
   { action: "edge-states", label: "+ Edge states", heading: "## Refinement: Complete State Coverage" },
+];
+
+const DESIGN_REFINEMENTS: Array<{ action: RefinementAction; label: string; heading: string }> = [
+  { action: "negative-camera", label: "+ Negative & camera lock", heading: "## Refinement: Strict Negative Prompt & Optical Lock" },
+  { action: "tokens-css", label: "+ CSS tokens & grain", heading: "## Refinement: Surface Grain, Lighting & Token Precision" },
+  { action: "anti-slop", label: "+ Anti-slop audit", heading: "## Refinement: Anti-Slop Aesthetic Audit" },
+  { action: "prompt-patterns", label: "+ Self-critique gate", heading: "## Refinement: Prompt Pattern Stack (Cognitive Verifier + Self-Critique)" },
+];
+
+const WRITE_REFINEMENTS: Array<{ action: RefinementAction; label: string; heading: string }> = [
+  { action: "prompt-patterns", label: "+ Verifier + Self-critique", heading: "## Refinement: Prompt Pattern Stack (Cognitive Verifier + Self-Critique)" },
+  { action: "simpler", label: "+ Sharper plain-English", heading: "## Refinement: Plain-Language Clarity" },
+  { action: "analogies", label: "+ Concrete analogies", heading: "## Refinement: Everyday Analogies & Visual Intuition" },
 ];
 
 const STUDY_REFINEMENTS: Array<{ action: RefinementAction; label: string; heading: string }> = [
@@ -263,7 +277,13 @@ export default function OutputWorkbench({
   const formattedPrompt = formatPromptExport(result, target, exportFormat);
   const estTokens = Math.max(1, Math.round(formattedPrompt.length / 4));
   const refinementButtons =
-    effectiveGoal === "study" || effectiveGoal === "write" ? STUDY_REFINEMENTS : BUILD_REFINEMENTS;
+    effectiveGoal === "study"
+      ? STUDY_REFINEMENTS
+      : effectiveGoal === "design"
+      ? DESIGN_REFINEMENTS
+      : effectiveGoal === "write"
+      ? WRITE_REFINEMENTS
+      : BUILD_REFINEMENTS;
   const activeFreeTool = FREE_AI_TOOLS.find((t) => t.id === freeAiTool);
 
   const colorSwatches = result.designTokens.filter((t) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t.value.trim()));

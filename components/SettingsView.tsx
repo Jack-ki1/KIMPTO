@@ -130,7 +130,7 @@ export default function SettingsView({
               </span>
             </div>
             <p>
-              To protect credentials, API keys are never typed or stored in browser UI fields. Configure <code>GEMINI_API_KEY</code> and optional <code>GEMINI_MODEL</code> inside your server <code>.env</code> environment file and restart the runtime.
+              API keys are never typed or stored in client browser UI fields. Select or verify <code>GEMINI_API_KEY</code> in <strong>Settings &gt; Secrets</strong> (or in Vercel / your server <code>.env</code> file) and restart the runtime.
             </p>
             <pre className="mono env-snippet">{`GEMINI_API_KEY=your_server_key_here\nGEMINI_MODEL=${settings.geminiModel}`}</pre>
           </div>
